@@ -476,7 +476,7 @@ namespace System.Text.Yaml.Tests
         [Theory]
         [OuterLoop]
         [MemberData(nameof(LargeTestCases))]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsBrowser), nameof(PlatformDetection.IsCoreCLR))]
+        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsWasm), nameof(PlatformDetection.IsCoreCLR))]
         public static void TestYamlReaderLargestUtf8SegmentSizeOne(bool compactData, TestCaseType type, string yamlString)
         {
             // Skipping really large JSON since slicing them (O(n^2)) is too slow.
@@ -585,7 +585,7 @@ namespace System.Text.Yaml.Tests
         [Theory]
         [OuterLoop]
         [MemberData(nameof(SmallTestCases))]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsBrowser), nameof(PlatformDetection.IsCoreCLR))]
+        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsWasm), nameof(PlatformDetection.IsCoreCLR))]
         public static void TestPartialYamlReaderSlicesMultiSegment(bool compactData, TestCaseType type, string yamlString)
         {
             _ = type;

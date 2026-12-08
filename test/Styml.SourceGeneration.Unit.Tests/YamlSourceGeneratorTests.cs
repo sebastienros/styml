@@ -17,6 +17,56 @@ namespace System.Text.Yaml.SourceGeneration.UnitTests
     [ConditionalClass(typeof(PlatformDetection), nameof(PlatformDetection.IsNotX86Process))] // https://github.com/dotnet/runtime/issues/71962
     public class GeneratorTests(ITestOutputHelper logger)
     {
+#if !NET
+        [Theory]
+        [InlineData(false, "internal")]
+        [InlineData(false, "public")]
+        [InlineData(true, "internal")]
+        [InlineData(true, "public")]
+        public void UnsafeAccessorPolyfill_DoesNotEnableRuntimeSupport(bool referenced, string accessibility)
+        {
+            string polyfill = $$"""
+                namespace System.Runtime.CompilerServices
+                {
+                    {{accessibility}} enum UnsafeAccessorKind { Constructor, Method, StaticMethod, Field, StaticField }
+                    [System.AttributeUsage(System.AttributeTargets.Method)]
+                    {{accessibility}} sealed class UnsafeAccessorAttribute : System.Attribute
+                    {
+                        public UnsafeAccessorAttribute(UnsafeAccessorKind kind) { }
+                        public string Name { get; set; }
+                    }
+                }
+                """;
+            string source = """
+                using System.Text.Yaml.Serialization;
+                [YamlSerializable(typeof(Model))]
+                [YamlSerializable(typeof(Model<int>))]
+                internal partial class Context : YamlSerializerContext { }
+                public class Model
+                {
+                    [YamlConstructor]
+                    private Model() { }
+                    public int Value { get; init; }
+                    [YamlInclude]
+                    private int Hidden { get; set; }
+                }
+                public class Model<T>
+                {
+                    public T Value { get; init; }
+                }
+                """;
+
+            MetadataReference[] references = referenced
+                ? [MetadataReference.CreateFromImage(CompilationHelper.CreateAssemblyImage(
+                    CompilationHelper.CreateCompilation(polyfill, assemblyName: "Polyfills")))]
+                : [];
+            Compilation compilation = CompilationHelper.CreateCompilation(referenced ? source : source + polyfill, references);
+            YamlSourceGeneratorResult result = CompilationHelper.RunYamlSourceGenerator(compilation, logger: logger);
+            Assert.DoesNotContain(result.NewCompilation.SyntaxTrees,
+                tree => tree.ToString().Contains("[global::System.Runtime.CompilerServices.UnsafeAccessorAttribute"));
+        }
+#endif
+
         [Fact]
         public void TypeDiscoveryPrimitivePOCO()
         {
@@ -740,6 +790,7 @@ namespace System.Text.Yaml.SourceGeneration.UnitTests
         [Theory]
         [InlineData("public sealed partial class MySealedClass")]
         [InlineData("public partial class MyGenericClass<T>")]
+        [InlineData("public partial class @event<@class>")]
         [InlineData("public partial interface IMyInterface")]
         [InlineData("public partial interface IMyGenericInterface<T, U>")]
         [InlineData("public partial struct MyStruct")]
@@ -775,6 +826,66 @@ namespace System.Text.Yaml.SourceGeneration.UnitTests
 
             Compilation compilation = CompilationHelper.CreateCompilation(source, parseOptions: CompilationHelper.CreateParseOptions(languageVersion));
             CompilationHelper.RunYamlSourceGenerator(compilation, logger: logger);
+        }
+
+        [Fact]
+        public void NestedContextDeclarationsPreserveNamesWithoutCopyingParameterAttributes()
+        {
+            string source = """
+                using System;
+                using System.Text.Yaml.Serialization;
+
+                namespace @namespace
+                {
+                    [AttributeUsage(AttributeTargets.GenericParameter)]
+                    public sealed class MarkerAttribute : Attribute { }
+
+                    public partial class @event<[Marker] @class>
+                    {
+                        public readonly partial struct Middle<T>
+                        {
+                            [YamlSerializable(typeof(int))]
+                            public partial class YamlContext : YamlSerializerContext { }
+                        }
+                    }
+                }
+                """;
+
+            Compilation compilation = CompilationHelper.CreateCompilation(source);
+            YamlSourceGeneratorResult result = CompilationHelper.RunYamlSourceGenerator(compilation, logger: logger);
+            ContextGenerationSpec context = Assert.Single(result.ContextGenerationSpecs);
+
+            Assert.Equal("@namespace", context.Namespace);
+            Assert.Equal(
+                ["public partial class YamlContext", "public readonly partial struct Middle<T>", "public partial class @event<@class>"],
+                context.ContextClassDeclarations.ToArray());
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void EveryContainingDeclarationMustBePartial(int nonPartialLevel)
+        {
+            string source = $$"""
+                using System.Text.Yaml.Serialization;
+
+                public {{(nonPartialLevel == 2 ? "" : "partial")}} class Outer
+                {
+                    public {{(nonPartialLevel == 1 ? "" : "partial")}} class Middle
+                    {
+                        [YamlSerializable(typeof(int))]
+                        public {{(nonPartialLevel == 0 ? "" : "partial")}} class YamlContext : YamlSerializerContext { }
+                    }
+                }
+                """;
+
+            Compilation compilation = CompilationHelper.CreateCompilation(source);
+            YamlSourceGeneratorResult result = CompilationHelper.RunYamlSourceGenerator(compilation, disableDiagnosticValidation: true);
+
+            Assert.Equal("STYML1032", Assert.Single(result.Diagnostics).Id);
+            Assert.Empty(result.ContextGenerationSpecs);
+            Assert.Equal(compilation.SyntaxTrees.Count(), result.NewCompilation.SyntaxTrees.Count());
         }
 
         [Fact]
@@ -853,6 +964,38 @@ namespace System.Text.Yaml.SourceGeneration.UnitTests
 
                 [YamlSourceGenerationOptions(DefaultIgnoreCondition = YamlIgnoreCondition.WhenWritingNull)]
                 [YamlSerializable(typeof(Model))]
+                internal partial class ModelContext : YamlSerializerContext
+                {
+                }
+                """;
+
+            Compilation compilation = CompilationHelper.CreateCompilation(source);
+            CompilationHelper.RunYamlSourceGenerator(compilation, logger: logger);
+        }
+
+        [Fact]
+        public void FastPathWithShadowedProperties_CompilesSuccessfully()
+        {
+            // Regression test for https://github.com/dotnet/runtime/issues/98634
+
+            string source = """
+                #nullable enable
+                using System.Text.Yaml.Serialization;
+
+                public class Base
+                {
+                    [YamlPropertyName("baseMoreData")]
+                    public string? MoreData { get; set; }
+                }
+
+                public class Derived : Base
+                {
+                    [YamlPropertyName("derivedMoreData")]
+                    public new string? MoreData { get; set; }
+                }
+
+                [YamlSourceGenerationOptions(DefaultIgnoreCondition = YamlIgnoreCondition.WhenWritingNull)]
+                [YamlSerializable(typeof(Derived))]
                 internal partial class ModelContext : YamlSerializerContext
                 {
                 }

@@ -101,7 +101,7 @@
     "\\bStringSyntaxAttribute\\.Json\\b": 23,
     "\\bSystem\\.Net\\.Http\\.Json\\b": 2,
     "\\bSystem\\.Runtime\\.Serialization\\.Json\\b": 4,
-    "\\bUnsafeRelaxedJsonEscaping\\b": 59,
+    "\\bUnsafeRelaxedJsonEscaping\\b": 60,
     "fixup: generator identity in source-generator baselines": 38
   }
 }

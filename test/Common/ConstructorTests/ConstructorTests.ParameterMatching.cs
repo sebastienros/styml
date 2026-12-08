@@ -1439,6 +1439,8 @@ namespace System.Text.Yaml.Serialization.Tests
             YamlTestHelper.AssertYamlEqual(yaml, await Serializer.SerializeWrapper(obj));
         }
 
+// ActiveIssue https://github.com/dotnet/runtime/issues/132855
+#if !WASM_READYTORUN
         [Fact]
         public async Task TestClassWithManyConstructorParameters()
         {
@@ -1449,6 +1451,7 @@ namespace System.Text.Yaml.Serialization.Tests
 
             Assert.Equal(value, result); // Type is C# record that implements structural equality.
         }
+#endif
 
         public class ClassWithDefaultCtorParams
         {

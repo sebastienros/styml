@@ -341,10 +341,7 @@ namespace System.Text.Yaml
         {
             CheckNotDisposed();
 
-            if (utf8Yaml is null)
-            {
-                throw new ArgumentNullException(nameof(utf8Yaml));
-            }
+            ArgumentNullException.ThrowIfNull(utf8Yaml);
 
             if (!utf8Yaml.CanWrite)
             {
@@ -404,7 +401,9 @@ namespace System.Text.Yaml
         {
             CheckNotDisposed();
 
-            _output = bufferWriter ?? throw new ArgumentNullException(nameof(bufferWriter));
+            ArgumentNullException.ThrowIfNull(bufferWriter);
+
+            _output = bufferWriter;
             _stream = null;
             _arrayBufferWriter = null;
 

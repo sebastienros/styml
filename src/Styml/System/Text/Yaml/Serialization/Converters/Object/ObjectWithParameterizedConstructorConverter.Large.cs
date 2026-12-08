@@ -4,6 +4,7 @@
 using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Yaml.Serialization.Metadata;
 
 namespace System.Text.Yaml.Serialization.Converters
@@ -12,9 +13,9 @@ namespace System.Text.Yaml.Serialization.Converters
     /// Implementation of <cref>YamlObjectConverter{T}</cref> that supports the deserialization
     /// of YAML objects using parameterized constructors.
     /// </summary>
-    internal class LargeObjectWithParameterizedConstructorConverter<T> : ObjectWithParameterizedConstructorConverter<T> where T : notnull
+    internal sealed class LargeObjectWithParameterizedConstructorConverter<T> : ObjectWithParameterizedConstructorConverter<T> where T : notnull
     {
-        protected sealed override bool ReadAndCacheConstructorArgument(scoped ref ReadStack state, ref Utf8YamlReader reader, YamlParameterInfo yamlParameterInfo)
+        protected override bool ReadAndCacheConstructorArgument(scoped ref ReadStack state, ref Utf8YamlReader reader, YamlParameterInfo yamlParameterInfo)
         {
             Debug.Assert(yamlParameterInfo.ShouldDeserialize);
             RefuseNullAsDefault(ref reader, yamlParameterInfo);
@@ -34,7 +35,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return success;
         }
 
-        protected sealed override object CreateObject(ref ReadStackFrame frame)
+        protected override object CreateObject(ref ReadStackFrame frame)
         {
             Debug.Assert(frame.CtorArgumentState is not null);
             Debug.Assert(frame.YamlTypeInfo.CreateObjectWithArgs is not null);
@@ -50,7 +51,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return obj;
         }
 
-        protected sealed override void InitializeConstructorArgumentCaches(ref ReadStack state, YamlSerializerOptions options)
+        protected override void InitializeConstructorArgumentCaches(ref ReadStack state, YamlSerializerOptions options)
         {
             YamlTypeInfo typeInfo = state.Current.YamlTypeInfo;
 
@@ -61,6 +62,13 @@ namespace System.Text.Yaml.Serialization.Converters
             }
 
             state.Current.CtorArgumentState!.Arguments = arguments;
+        }
+
+        [RequiresUnreferencedCode(YamlSerializer.SerializationUnreferencedCodeMessage)]
+        [RequiresDynamicCode(YamlSerializer.SerializationRequiresDynamicCodeMessage)]
+        internal override void ConfigureYamlTypeInfoUsingReflection(YamlTypeInfo yamlTypeInfo, YamlSerializerOptions options)
+        {
+            yamlTypeInfo.CreateObjectWithArgs = DefaultYamlTypeInfoResolver.MemberAccessor.CreateParameterizedConstructor<T>(ConstructorInfo!);
         }
     }
 }

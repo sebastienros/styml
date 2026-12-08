@@ -20,6 +20,30 @@ namespace System.Text.Yaml.Serialization.Tests
         private static readonly YamlSerializerOptions s_optionsWithStringAndNoIntegerEnumConverter = new() { Converters = { new YamlStringEnumConverter(allowIntegerValues: false) } };
 
         [Theory]
+        [InlineData("\"+1\"", 1)]
+        [InlineData("\"  -1  \"", -1)]
+        [InlineData("\"0001\"", 1)]
+        [InlineData("\"-0\"", 0)]
+        [InlineData("\"\\u00A0+1\\u00A0\"", 1)]
+        public void QuotedIntegerEnumValuesRespectAllowIntegerValues(string yaml, int expectedValue)
+        {
+            DayOfWeek value = YamlSerializer.Deserialize<DayOfWeek>(yaml, s_optionsWithStringEnumConverter);
+            Assert.Equal((DayOfWeek)expectedValue, value);
+
+            Assert.Throws<YamlException>(() => YamlSerializer.Deserialize<DayOfWeek>(yaml, s_optionsWithStringAndNoIntegerEnumConverter));
+        }
+
+        [Theory]
+        [InlineData("\"+\"")]
+        [InlineData("\"1 2\"")]
+        [InlineData("\"1.0\"")]
+        [InlineData("\"\\u0661\"")]
+        public void InvalidQuotedIntegerEnumValuesAreRejected(string yaml)
+        {
+            Assert.Throws<YamlException>(() => YamlSerializer.Deserialize<DayOfWeek>(yaml, s_optionsWithStringEnumConverter));
+        }
+
+        [Theory]
         [InlineData(typeof(YamlStringEnumConverter), typeof(DayOfWeek))]
         [InlineData(typeof(YamlStringEnumConverter), typeof(MyCustomEnum))]
         [InlineData(typeof(YamlStringEnumConverter<DayOfWeek>), typeof(DayOfWeek))]

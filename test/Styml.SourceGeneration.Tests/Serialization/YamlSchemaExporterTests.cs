@@ -123,6 +123,7 @@ namespace System.Text.Yaml.SourceGeneration.Tests
         [YamlSerializable(typeof(PocoWithNullableAnnotationAttributesOnConstructorParams))]
         [YamlSerializable(typeof(PocoWithNullableConstructorParameter))]
         [YamlSerializable(typeof(PocoWithOptionalConstructorParams))]
+        [YamlSerializable(typeof(PocoWithGetOnlyProperties))]
         [YamlSerializable(typeof(GenericPocoWithNullableConstructorParameter<string>))]
         [YamlSerializable(typeof(PocoWithPolymorphism))]
         [YamlSerializable(typeof(DiscriminatedUnion))]

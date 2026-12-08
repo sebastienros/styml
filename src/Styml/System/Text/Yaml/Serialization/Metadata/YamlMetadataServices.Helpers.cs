@@ -165,7 +165,7 @@ namespace System.Text.Yaml.Serialization.Metadata
         {
             Debug.Assert(typeInfo.Kind is YamlTypeInfoKind.Object);
             Debug.Assert(!typeInfo.IsConfigured);
-            Debug.Assert(typeInfo.Type != YamlTypeInfo.ObjectType);
+            Debug.Assert(typeInfo.Type != typeof(object));
             Debug.Assert(typeInfo.Converter.ElementType is null);
 
             YamlSerializerContext? context = typeInfo.Options.TypeInfoResolver as YamlSerializerContext;

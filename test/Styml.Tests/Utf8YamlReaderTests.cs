@@ -1254,7 +1254,7 @@ namespace System.Text.Yaml.Tests
         [Theory]
         [OuterLoop]
         [MemberData(nameof(SpecialNumTestCases))]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsBrowser), nameof(PlatformDetection.IsCoreCLR))]
+        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsWasm), nameof(PlatformDetection.IsCoreCLR))]
         public static void TestPartialYamlReaderSlicesSpecialNumbers(TestCaseType type, string yamlString)
         {
             _ = type;

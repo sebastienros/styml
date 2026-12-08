@@ -414,6 +414,8 @@ namespace System.Text.Yaml.Serialization.Metadata
         /// <para>
         /// For <strong>union types</strong>: determines which case type matches the YAML payload.
         /// When set by the user, replaces the default token-based matching.
+        /// The returned type must match a <see cref="YamlUnionCaseInfo.CaseType"/> in <see cref="UnionCases"/>;
+        /// otherwise deserialization throws a <see cref="YamlException"/>.
         /// </para>
         /// </remarks>
         public YamlTypeClassifier? TypeClassifier
@@ -545,6 +547,11 @@ namespace System.Text.Yaml.Serialization.Metadata
         /// serializes as that value shape. Populated at configuration time from <see cref="UnionCases"/>.
         /// </summary>
         internal Dictionary<YamlValueType, Type>? UnionValueTypeMap { get; set; }
+
+        /// <summary>
+        /// Declared union case types allowed as custom classifier results, cached at configuration time.
+        /// </summary>
+        internal HashSet<Type>? UnionCaseTypes { get; private set; }
 
         /// <summary>
         /// Bitmask of <see cref="YamlValueType"/> shapes that two or more declared case types both
@@ -1028,15 +1035,21 @@ namespace System.Text.Yaml.Serialization.Metadata
                 ValidateUnionContract();
                 CacheUnionNullableCaseType();
                 ConfigureTypeClassifier();
-            }
 
-            // Build the union dispatch map after modifiers have had a chance to install
-            // a custom TypeClassifier. The classifier path bypasses the value-shape map entirely.
-            if (Kind is YamlTypeInfoKind.Union &&
-                _typeClassifier is null &&
-                UnionCases.Count > 0)
-            {
-                BuildUnionValueTypeMap(UnionCases, Options, this);
+                if (_typeClassifier is null)
+                {
+                    BuildUnionValueTypeMap(UnionCases, Options, this);
+                }
+                else
+                {
+                    HashSet<Type> caseTypes = new();
+                    foreach (YamlUnionCaseInfo unionCase in UnionCases)
+                    {
+                        caseTypes.Add(unionCase.CaseType);
+                    }
+
+                    UnionCaseTypes = caseTypes;
+                }
             }
         }
 
@@ -1678,7 +1691,7 @@ namespace System.Text.Yaml.Serialization.Metadata
 
         internal static bool IsInvalidForSerialization(Type type)
         {
-            return type == typeof(void) || type.IsPointer || type.IsByRef || IsByRefLike(type) || type.ContainsGenericParameters;
+            return type == typeof(void) || type.IsPointer || type.IsByRef || type.IsByRefLike || type.ContainsGenericParameters;
         }
 
         internal void MapInterfaceTypesToCallbacks()
@@ -1719,30 +1732,6 @@ namespace System.Text.Yaml.Serialization.Metadata
             {
                 SetCreateObject(createObject);
             }
-        }
-
-        private static bool IsByRefLike(Type type)
-        {
-#if NET
-            return type.IsByRefLike;
-#else
-            if (!type.IsValueType)
-            {
-                return false;
-            }
-
-            object[] attributes = type.GetCustomAttributes(inherit: false);
-
-            for (int i = 0; i < attributes.Length; i++)
-            {
-                if (attributes[i].GetType().FullName == "System.Runtime.CompilerServices.IsByRefLikeAttribute")
-                {
-                    return true;
-                }
-            }
-
-            return false;
-#endif
         }
 
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]

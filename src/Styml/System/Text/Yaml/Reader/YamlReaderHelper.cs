@@ -102,16 +102,7 @@ namespace System.Text.Yaml
             {
                 newLines = 1;
                 data = data.Slice(0, lastLineFeedIndex);
-#if NET
                 newLines += data.Count(YamlConstants.LineFeed);
-#else
-                int pos;
-                while ((pos = data.IndexOf(YamlConstants.LineFeed)) >= 0)
-                {
-                    newLines++;
-                    data = data.Slice(pos + 1);
-                }
-#endif
             }
 
             return (newLines, lastLineFeedIndex);
@@ -159,7 +150,7 @@ namespace System.Text.Yaml
                 return TryGetEscapedDateTime(segment, out value);
             }
 
-            Debug.Assert(segment.IndexOf(YamlConstants.BackSlash) == -1);
+            Debug.Assert(!segment.Contains(YamlConstants.BackSlash));
 
             if (YamlHelpers.TryParseAsISO(segment, out DateTime tmp))
             {
@@ -207,7 +198,7 @@ namespace System.Text.Yaml
                 return TryGetEscapedDateTimeOffset(segment, out value);
             }
 
-            Debug.Assert(segment.IndexOf(YamlConstants.BackSlash) == -1);
+            Debug.Assert(!segment.Contains(YamlConstants.BackSlash));
 
             if (YamlHelpers.TryParseAsISO(segment, out DateTimeOffset tmp))
             {
@@ -255,7 +246,7 @@ namespace System.Text.Yaml
                 return TryGetEscapedGuid(segment, out value);
             }
 
-            Debug.Assert(segment.IndexOf(YamlConstants.BackSlash) == -1);
+            Debug.Assert(!segment.Contains(YamlConstants.BackSlash));
 
             if (segment.Length == YamlConstants.MaximumFormatGuidLength
                 && Utf8Parser.TryParse(segment, out Guid tmp, out _, 'D'))

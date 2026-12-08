@@ -222,8 +222,7 @@ namespace System.Text.Yaml.Schema
                     List<string>? required = null;
                     YamlSchema? additionalProperties = null;
 
-                    YamlUnmappedMemberHandling effectiveUnmappedMemberHandling = typeInfo.UnmappedMemberHandling ?? typeInfo.Options.UnmappedMemberHandling;
-                    if (effectiveUnmappedMemberHandling is YamlUnmappedMemberHandling.Disallow)
+                    if (typeInfo.EffectiveUnmappedMemberHandling is YamlUnmappedMemberHandling.Disallow)
                     {
                         additionalProperties = YamlSchema.CreateFalseSchema();
                     }
@@ -241,9 +240,9 @@ namespace System.Text.Yaml.Schema
                     state.PushSchemaNode(YamlSchema.PropertiesPropertyName);
                     foreach (YamlPropertyInfo property in typeInfo.Properties)
                     {
-                        if (property is { Get: null, Set: null } or { IsExtensionData: true })
+                        if (property is { CanSerialize: false, CanDeserializeOrPopulate: false } or { IsExtensionData: true })
                         {
-                            continue; // Skip YamlIgnored properties and extension data
+                            continue; // Skip ignored properties and extension data
                         }
 
                         state.PushSchemaNode(property.Name);
@@ -259,7 +258,7 @@ namespace System.Text.Yaml.Schema
                         if (property.AssociatedParameter is { HasDefaultValue: true } parameterInfo)
                         {
                             YamlSchema.EnsureMutable(ref propertySchema);
-                            propertySchema.DefaultValue = YamlSerializer.SerializeToNode(parameterInfo.DefaultValue, property.YamlTypeInfo);
+                            propertySchema.DefaultValue = YamlSerializer.SerializeToNode(parameterInfo.EffectiveDefaultValue, property.YamlTypeInfo);
                             propertySchema.HasDefaultValue = true;
                         }
 
@@ -450,7 +449,17 @@ namespace System.Text.Yaml.Schema
 
                         if (propertyInfo is not null)
                         {
-                            return propertyInfo.IsGetNullable || propertyInfo.IsSetNullable;
+                            if (propertyInfo.Get is not null && propertyInfo.IsGetNullable)
+                            {
+                                return true;
+                            }
+
+                            if (propertyInfo.AssociatedParameter is not null)
+                            {
+                                return propertyInfo.AssociatedParameter.IsNullable;
+                            }
+
+                            return propertyInfo.Set is not null && propertyInfo.IsSetNullable;
                         }
 
                         if (typeInfo.IsNullable)

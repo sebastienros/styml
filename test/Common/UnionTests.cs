@@ -164,6 +164,134 @@ namespace System.Text.Yaml.Serialization.Tests
             Assert.Equal("hello", GetUnionValue(fromString!));
         }
 
+        [Theory]
+        [InlineData(null, "42")]
+        [InlineData(typeof(bool), "true")]
+        [InlineData(typeof(int?), "42")]
+        [InlineData(typeof(OtherCase), "{}")]
+        [InlineData(typeof(List<>), "[]")]
+        [InlineData(typeof(void), "{}")]
+        public async Task CustomTypeClassifier_UnsupportedType_ThrowsBeforeResolvingMetadata(Type? caseType, string yaml)
+        {
+            bool caseMetadataResolved = false;
+            bool constructorInvoked = false;
+
+            YamlSerializerOptions options = Serializer.GetDefaultOptionsWithMetadataModifier(typeInfo =>
+            {
+                if (typeInfo.Type == typeof(UnionWithCustomClassifier))
+                {
+                    typeInfo.TypeClassifier = (ref Utf8YamlReader _) => caseType;
+                    typeInfo.UnionConstructor = (_, _) =>
+                    {
+                        constructorInvoked = true;
+                        return new UnionWithCustomClassifier(42);
+                    };
+                }
+                else if (typeInfo.Type == caseType)
+                {
+                    caseMetadataResolved = true;
+                }
+            });
+            options.DefaultBufferSize = 1;
+
+            YamlException ex = await Assert.ThrowsAsync<YamlException>(
+                () => Serializer.DeserializeWrapper<UnionWithCustomClassifier>(yaml, options));
+
+            Assert.Contains(nameof(UnionWithCustomClassifier), ex.Message);
+            if (caseType is not null)
+            {
+                Assert.Contains(caseType.ToString(), ex.Message);
+            }
+
+            Assert.False(caseMetadataResolved);
+            Assert.False(constructorInvoked);
+        }
+
+        [Fact]
+        public async Task CustomTypeClassifier_UndeclaredSubtype_Throws()
+        {
+            YamlSerializerOptions options = Serializer.GetDefaultOptionsWithMetadataModifier(typeInfo =>
+            {
+                if (typeInfo.Type == typeof(HierarchyUnion))
+                {
+                    typeInfo.TypeClassifier = static (ref Utf8YamlReader _) => typeof(Lab);
+                }
+            });
+
+            YamlException ex = await Assert.ThrowsAsync<YamlException>(
+                () => Serializer.DeserializeWrapper<HierarchyUnion>("{}", options));
+
+            Assert.Contains(nameof(HierarchyUnion), ex.Message);
+            Assert.Contains(nameof(Lab), ex.Message);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task CustomTypeClassifier_UsesModifiedUnionCases(bool addCase)
+        {
+            YamlSerializerOptions options = Serializer.GetDefaultOptionsWithMetadataModifier(typeInfo =>
+            {
+                if (typeInfo.Type == typeof(UnionWithCustomClassifier))
+                {
+                    if (addCase)
+                    {
+                        typeInfo.UnionCases.Add(new YamlUnionCaseInfo(typeof(OtherCase)));
+                    }
+
+                    typeInfo.TypeClassifier = static (ref Utf8YamlReader _) => typeof(OtherCase);
+                    typeInfo.UnionConstructor = static (_, _) => new UnionWithCustomClassifier("custom");
+                }
+            });
+            options.DefaultBufferSize = 1;
+
+            if (addCase)
+            {
+                UnionWithCustomClassifier? result =
+                    await Serializer.DeserializeWrapper<UnionWithCustomClassifier>("{}", options);
+
+                Assert.Equal("custom", GetUnionValue(result!));
+            }
+            else
+            {
+                await Assert.ThrowsAsync<YamlException>(
+                    () => Serializer.DeserializeWrapper<UnionWithCustomClassifier>("{}", options));
+            }
+        }
+
+        [Fact]
+        public async Task CustomTypeClassifier_RemovedCase_Throws()
+        {
+            YamlSerializerOptions options = Serializer.GetDefaultOptionsWithMetadataModifier(typeInfo =>
+            {
+                if (typeInfo.Type == typeof(UnionWithCustomClassifier))
+                {
+                    typeInfo.UnionCases.Remove(typeInfo.UnionCases.Single(c => c.CaseType == typeof(int)));
+                    typeInfo.TypeClassifier = static (ref Utf8YamlReader _) => typeof(int);
+                }
+            });
+
+            await Assert.ThrowsAsync<YamlException>(
+                () => Serializer.DeserializeWrapper<UnionWithCustomClassifier>("42", options));
+        }
+
+        [Fact]
+        public async Task CustomTypeClassifier_DeclaredNullableCase_Deserializes()
+        {
+            YamlSerializerOptions options = Serializer.GetDefaultOptionsWithMetadataModifier(typeInfo =>
+            {
+                if (typeInfo.Type == typeof(SingleNullableValueTypeUnion))
+                {
+                    typeInfo.TypeClassifier = static (ref Utf8YamlReader _) => typeof(int?);
+                }
+            });
+
+            SingleNullableValueTypeUnion? result =
+                await Serializer.DeserializeWrapper<SingleNullableValueTypeUnion>("42", options);
+
+            Assert.Equal(42, GetUnionValue(result!));
+        }
+
         // The factory-resolved YamlTypeClassifier delegate must be visible on
         // YamlTypeInfo.TypeClassifier by the time any modifier runs, otherwise modifiers
         // cannot inspect, wrap, or replace the resolved classifier — which is the whole
@@ -1932,6 +2060,7 @@ namespace System.Text.Yaml.Serialization.Tests
             Assert.Equal(leaf, GetUnionValue(deserialized!));
         }
 
+#if false // ActiveIssue https://github.com/dotnet/roslyn/issues/85762
         // The self-referential case is nullable, which makes it the union's null case as well:
         // the generated null arm reports typeof(NullableNat?) while the non-null arm matches
         // the unwrapped NullableNat payload.
@@ -1972,6 +2101,7 @@ namespace System.Text.Yaml.Serialization.Tests
             Assert.NotNull(deserialized);
             Assert.Null(GetUnionValue(deserialized!));
         }
+#endif
 
         #endregion
 

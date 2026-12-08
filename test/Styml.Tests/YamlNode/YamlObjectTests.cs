@@ -1709,14 +1709,14 @@ namespace System.Text.Yaml.Nodes.Tests
             string yamlPayload = """{"a":1,"A":2}""";
 
             _ = YamlSerializer.Deserialize<YamlObject>(yamlPayload); // Assert no throw
-            AssertExtensions.ThrowsContains<ArgumentException>(
+            AssertExtensions.ThrowsContains<YamlException>(
                 () => YamlSerializer.Deserialize<YamlObject>(yamlPayload, options),
-                "An item with the same key has already been added.");
+                "Duplicate property");
 
             _ = YamlSerializer.Deserialize<YamlNode>(yamlPayload); // Assert no throw
-            AssertExtensions.ThrowsContains<ArgumentException>(
+            AssertExtensions.ThrowsContains<YamlException>(
                 () => YamlSerializer.Deserialize<YamlNode>(yamlPayload, options),
-                "An item with the same key has already been added.");
+                "Duplicate property");
         }
 
         [Fact]
@@ -1727,14 +1727,14 @@ namespace System.Text.Yaml.Nodes.Tests
             string yamlPayload = """[{"a":1,"A":2}]""";
 
             _ = YamlSerializer.Deserialize<YamlArray>(yamlPayload); // Assert no throw
-            AssertExtensions.ThrowsContains<ArgumentException>(
+            AssertExtensions.ThrowsContains<YamlException>(
                 () => YamlSerializer.Deserialize<YamlArray>(yamlPayload, options),
-                "An item with the same key has already been added.");
+                "Duplicate property");
 
             _ = YamlSerializer.Deserialize<YamlNode>(yamlPayload); // Assert no throw
-            AssertExtensions.ThrowsContains<ArgumentException>(
+            AssertExtensions.ThrowsContains<YamlException>(
                 () => YamlSerializer.Deserialize<YamlNode>(yamlPayload, options),
-                "An item with the same key has already been added.");
+                "Duplicate property");
         }
 
         [Theory]

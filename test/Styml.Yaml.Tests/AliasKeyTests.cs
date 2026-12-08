@@ -179,8 +179,8 @@ namespace System.Text.Yaml.Tests
             var lastWins = new YamlSerializerOptions { DuplicateKeyHandling = YamlDuplicateKeyHandling.LastWins };
             if (yaml.StartsWith('{'))
             {
-                // The alias key repeats 'a': System.Text.Json's ArgumentException under Error; the last value under LastWins.
-                Assert.Throws<ArgumentException>(() => YamlSerializer.Deserialize<YamlNode>(yaml));
+                // The alias key repeats 'a': YamlException under Error; the last value under LastWins.
+                Assert.Throws<YamlException>(() => YamlSerializer.Deserialize<YamlNode>(yaml));
                 Assert.Equal(1, (int)YamlSerializer.Deserialize<YamlNode>(yaml, lastWins)!["a"]!);
                 Assert.ThrowsAny<YamlException>(() => YamlSerializer.Deserialize<YamlElement>(yaml));
             }

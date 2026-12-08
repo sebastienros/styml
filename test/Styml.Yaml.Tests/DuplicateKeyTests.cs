@@ -348,10 +348,8 @@ namespace System.Text.Yaml.Tests
             YamlSerializerOptions options = With(handling);
             if (handling == YamlDuplicateKeyHandling.Error)
             {
-                // System.Text.Json's exception on the eager path, which the imported YamlObject_DuplicatePropertyThrows
-                // tests assert in every leg.
-                Assert.Throws<ArgumentException>(() => YamlSerializer.Deserialize<YamlObject>("a: 1\na: 2", options));
-                Assert.Throws<ArgumentException>(() => YamlSerializer.Deserialize<YamlNode>("[{a: 1, a: 2}]", options));
+                Assert.Throws<YamlException>(() => YamlSerializer.Deserialize<YamlObject>("a: 1\na: 2", options));
+                Assert.Throws<YamlException>(() => YamlSerializer.Deserialize<YamlNode>("[{a: 1, a: 2}]", options));
                 Assert.ThrowsAny<YamlException>(() => YamlNode.Parse("a: 1\na: 2"));
                 return;
             }

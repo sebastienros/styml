@@ -805,22 +805,6 @@ namespace System.Text.Yaml
         }
 
         [DoesNotReturn]
-        public static void ThrowYamlException_MetadataInvalidPropertyWithLeadingDollarSign(ReadOnlySpan<byte> propertyName, scoped ref ReadStack state, in Utf8YamlReader reader)
-        {
-            // Set PropertyInfo or KeyName to write down the conflicting property name in YamlException.Path
-            if (state.Current.IsProcessingDictionary())
-            {
-                state.Current.YamlPropertyNameAsString = reader.GetString();
-            }
-            else
-            {
-                state.Current.YamlPropertyName = propertyName.ToArray();
-            }
-
-            ThrowYamlException(SR.MetadataInvalidPropertyWithLeadingDollarSign);
-        }
-
-        [DoesNotReturn]
         public static void ThrowYamlException_MetadataDuplicateIdFound(string id)
         {
             ThrowYamlException(SR.Format(SR.MetadataDuplicateIdFound, id));
@@ -877,24 +861,6 @@ namespace System.Text.Yaml
         {
             Debug.Assert(propertyInfo.DeclaringTypeInfo is not null, "We should not throw this exception when ParentTypeInfo is null");
             throw new InvalidOperationException(SR.Format(SR.YamlPropertyInfoBoundToDifferentParent, propertyInfo.Name, propertyInfo.DeclaringTypeInfo.Type.FullName));
-        }
-
-        [DoesNotReturn]
-        internal static void ThrowUnexpectedMetadataException(
-            ReadOnlySpan<byte> propertyName,
-            ref Utf8YamlReader reader,
-            scoped ref ReadStack state)
-        {
-
-            MetadataPropertyName name = YamlSerializer.GetMetadataPropertyName(propertyName, state.Current.BaseYamlTypeInfo.PolymorphicTypeResolver);
-            if (name != 0)
-            {
-                ThrowYamlException_MetadataUnexpectedProperty(propertyName, ref state);
-            }
-            else
-            {
-                ThrowYamlException_MetadataInvalidPropertyWithLeadingDollarSign(propertyName, ref state, reader);
-            }
         }
 
         [DoesNotReturn]

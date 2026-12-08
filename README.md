@@ -40,8 +40,8 @@ resolve to another type.
 
 ## Relationship with System.Text.Json
 
-Styml is a clone of System.Text.Json from [dotnet/runtime](https://github.com/dotnet/runtime) at tag `v11.0.0`
-(commit `deae2e32bf0e`), renamed and adapted to YAML 1.2. The import, the rename and every local change are recorded in
+Styml is a clone of System.Text.Json from [dotnet/runtime](https://github.com/dotnet/runtime) (`main`,
+commit `6d574553e558`), renamed and adapted to YAML 1.2. The import, the rename and every local change are recorded in
 [UPSTREAM.md](UPSTREAM.md).
 
 - **The same API shape:** `YamlSerializer`, `YamlSerializerOptions`, `Utf8YamlReader`, `Utf8YamlWriter`,

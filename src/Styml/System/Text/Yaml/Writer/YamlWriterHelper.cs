@@ -39,8 +39,7 @@ namespace System.Text.Yaml
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void ValidateNewLine(string value)
         {
-            if (value is null)
-                ThrowHelper.ThrowArgumentNullException(nameof(value));
+            ArgumentNullException.ThrowIfNull(value);
 
             if (value is not YamlConstants.NewLineLineFeed and not YamlConstants.NewLineCarriageReturnLineFeed)
                 ThrowHelper.ThrowArgumentOutOfRangeException_NewLine(nameof(value));

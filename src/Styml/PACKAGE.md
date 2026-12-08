@@ -34,7 +34,7 @@ internal partial class AppYamlContext : YamlSerializerContext;
 
 ## Relationship with System.Text.Json
 
-Styml is a clone of System.Text.Json from dotnet/runtime at tag `v11.0.0`, renamed and adapted to YAML 1.2: the same
+Styml is a clone of System.Text.Json from dotnet/runtime (`main`, commit `6d574553e558`), renamed and adapted to YAML 1.2: the same
 API shape (the serializer and its options, the reader, the writer, the DOM, converters, the contract model and the
 source generator), in the `System.Text.Yaml` namespace, plus what YAML adds: anchors and aliases, tags and tag-based
 polymorphism, block and flow styles, scalar styles and comments, schemas, merge keys, collection keys and

@@ -106,7 +106,7 @@ namespace System.Text.Yaml
                     }
                     else
                     {
-                        ThrowHelper.ThrowUnexpectedMetadataException(propertyName, ref reader, ref state);
+                        ThrowHelper.ThrowYamlException_MetadataUnexpectedProperty(propertyName, ref state);
                     }
                 }
             }
@@ -123,8 +123,8 @@ namespace System.Text.Yaml
 
             object? extensionData = yamlPropertyInfo.GetValueAsObject(obj);
 
-            // For IReadOnlyDictionary, if there's an existing non-null instance, we need to create a new mutable
-            // Dictionary seeded with the existing contents so we can add the deserialized extension data to it.
+            // For IReadOnlyDictionary, reuse an existing Dictionary or create a mutable copy
+            // seeded with the existing contents so we can add the deserialized extension data to it.
             bool isReadOnlyDictionary = yamlPropertyInfo.PropertyType == typeof(IReadOnlyDictionary<string, object>) ||
                                         yamlPropertyInfo.PropertyType == typeof(IReadOnlyDictionary<string, YamlElement>);
 
@@ -141,7 +141,7 @@ namespace System.Text.Yaml
                 Debug.Assert(genericArgs.Length == 2);
                 Debug.Assert(genericArgs[0].UnderlyingSystemType == typeof(string));
                 Debug.Assert(
-                    genericArgs[1].UnderlyingSystemType == YamlTypeInfo.ObjectType ||
+                    genericArgs[1].UnderlyingSystemType == typeof(object) ||
                     genericArgs[1].UnderlyingSystemType == typeof(YamlElement) ||
                     genericArgs[1].UnderlyingSystemType == typeof(Nodes.YamlNode));
 #endif
@@ -160,6 +160,11 @@ namespace System.Text.Yaml
                     // create a Dictionary<TKey, TValue> instance seeded with any existing contents.
                     else if (yamlPropertyInfo.PropertyType == typeof(IReadOnlyDictionary<string, object>))
                     {
+                        if (extensionData is Dictionary<string, object>)
+                        {
+                            return;
+                        }
+
                         if (extensionData is not null)
                         {
                             var existing = (IReadOnlyDictionary<string, object>)extensionData;
@@ -180,6 +185,11 @@ namespace System.Text.Yaml
                     }
                     else if (yamlPropertyInfo.PropertyType == typeof(IReadOnlyDictionary<string, YamlElement>))
                     {
+                        if (extensionData is Dictionary<string, YamlElement>)
+                        {
+                            return;
+                        }
+
                         if (extensionData is not null)
                         {
                             var existing = (IReadOnlyDictionary<string, YamlElement>)extensionData;

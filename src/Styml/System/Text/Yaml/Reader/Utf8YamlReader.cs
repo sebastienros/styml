@@ -654,7 +654,7 @@ namespace System.Text.Yaml
 
                     if (localSequence.IsSingleSegment)
                     {
-                        result = YamlReaderHelper.UnescapeAndCompare(localSequence.First.Span, other);
+                        result = YamlReaderHelper.UnescapeAndCompare(localSequence.FirstSpan, other);
                     }
                     else
                     {
