@@ -135,6 +135,7 @@ behaviour. Pure infrastructure written for this repo (csprojs, `Directory.*`, `e
 |---|---|---|
 | `src/Styml.SourceGeneration/YamlSourceGenerator.Parser.cs` | Member attributes (`[YamlIgnore]`, `[YamlInclude]`, `[YamlRequired]`, `[YamlPropertyName]`, `[YamlPropertyOrder]`, `[YamlExtensionData]`, `[YamlNumberHandling]`, `[YamlObjectCreationHandling]`) are recognised when their containing assembly is `Styml` (new `StymlAssemblyName` constant) instead of the namespace string. | Upstream compares `ContainingAssembly.Name` with `"System.Text.Json"`, which is both its namespace and its assembly name. Here the assembly is `Styml`, so without this every such attribute was ignored by the generator (51 failures in the first net11.0 run of `Styml.Tests`). |
 | `src/Styml/System/Text/Yaml/Serialization/Metadata/ReflectionMemberAccessor.cs` | *(Resolved by sync to `main` `6d574553e558` / dotnet/runtime#137807.)* Previously carried a non-.NET workaround in `CreateParameterizedConstructor<T>(ConstructorInfo)` mapping non-`out` constructor arguments; upstream fixed both `#if NET` and `#else` branches, so the local deviation was removed. | Upstream fix in dotnet/runtime#137807. |
+| `src/Styml/System/Text/Yaml/Serialization/Converters/Collection/ImmutableSortedDictionaryOfTKeyTValueConverter.cs` | Overrides `ContainsKey` over `SortedDictionary<TKey, TValue>`, matching `ImmutableDictionaryOfTKeyTValueConverter.cs`. | Supports `DuplicateKeyHandling.FirstWins` on the new upstream converter (`dotnet/runtime#137036`). |
 
 ### Product code: the YAML grammar (M3a)
 
@@ -282,7 +283,7 @@ an optional `noThrowOptions` parameter that only the retargets pass. No assertio
 
 | File | Methods |
 |---|---|
-| `test/Common/CollectionTests/CollectionTests.Dictionary.cs` | `DeserializeBuiltInDictionaryWithDuplicatePropertiesThrow`, `DeserializeDictionaryWithDuplicateKeys`, `DeserializeDictionaryWithDuplicateProperties`, `DeserializeNestedDictionaryWithDuplicatePropertiesThrow` |
+| `test/Common/CollectionTests/CollectionTests.Dictionary.cs` | `DeserializeBuiltInDictionaryWithDuplicatePropertiesThrow`, `DeserializeDictionaryWithDuplicateKeys`, `DeserializeDictionaryWithDuplicateProperties`, `DeserializeNestedDictionaryWithDuplicatePropertiesThrow`, `DeserializeImmutableSortedDictionaryUsesKeyComparer`, `DeserializeDictionaryWithAlternateKeyRepresentations` |
 | `test/Common/ConstructorTests/ConstructorTests.ParameterMatching.cs` | `LastParameterWins`, `LastParameterWins_DoesNotGoToExtensionData`, `NumerousPropertiesWork`, `RespectAllowDuplicateProp_DuplicateCtorParam`, `RespectAllowDuplicateProp_Large`, `RespectAllowDuplicateProp_Small` |
 | `test/Common/ConstructorTests/ConstructorTests.Stream.cs` | `ExerciseStreamCodePaths`, `ReadSimpleObjectAsync` |
 | `test/Common/ExtensionDataTests.cs` | `EmptyPropertyNameInExtensionData`, `ExtensionPropertyDuplicateNames`, `ExtensionProperty_DuplicatesThrow` |

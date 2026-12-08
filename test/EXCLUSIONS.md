@@ -1974,3 +1974,17 @@ instead: a plain source scalar is written back plain (M5a). Two tests that were 
 | `Styml.Tests/Utf8YamlWriterTests.cs` | `WriteStrings` | Tests | indentation; its other rows assert exact output |
 | `Styml.Tests/Utf8YamlWriterTests.cs` | `WritingTooDeepProperty` | Tests | indentation |
 | `Styml.Tests/Utf8YamlWriterTests.cs` | `WritingTooDeep` | Tests | indentation |
+
+## Sync to `main` (`6d574553e558`, 2026-12-08)
+
+New upstream tests tagged `jsonoutput` (run in leg `YJ`; assert exact JSON serialized output text) or adjusted for Styml's `DuplicateKeyHandling.Error` default:
+
+| File | Method | Projects | Note |
+|---|---|---|---|
+| `Common/CollectionTests/CollectionTests.Dictionary.cs` | `DeserializeImmutableSortedDictionaryUsesKeyComparer` | SourceGeneration.Tests, Tests | Checks `!options.AllowDuplicateProperties` so `null` tests Styml's `Error` default |
+| `Common/CollectionTests/CollectionTests.Dictionary.cs` | `DeserializeDictionaryWithAlternateKeyRepresentations` | SourceGeneration.Tests, Tests | Checks `!options.AllowDuplicateProperties` so `null` tests Styml's `Error` default |
+| `Common/YamlSchemaExporterTests.cs` | `TypeWithExtensionData_GlobalUnmappedMemberHandling_AllowsAdditionalProperties` | SourceGeneration.Tests, Tests | `jsonoutput` |
+| `Styml.Tests/Serialization/YamlSchemaExporterTests.cs` | `ContractCustomizerRemovingGetterAndSetter_PropertyExcludedFromSchema` | Tests | `jsonoutput` |
+| `Styml.Tests/Serialization/Stream.ReadTests.cs` | `ReadNullableStructWithNullMember` | Tests | `jsonoutput` |
+| `Styml.Tests/Serialization/Pipe.ReadTests.cs` | `ReadNullableStructWithNullMember_MultiSegment` | Tests | `jsonoutput` |
+| `Styml.Tests/Serialization/Pipe.ReadTests.cs` | `ReadNullableStructWithNullMember_PartialBuffers` | Tests | `jsonoutput` |

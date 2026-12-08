@@ -240,6 +240,22 @@ namespace System.Text.Yaml.Tests
         {
             Assert.Equal("Value:\n  A: 9\nAgain:\n  A: 9\n", YamlSerializer.Serialize(new FreshGetter(), s_preserve));
         }
+
+        public class WithDollarProperty
+        {
+            [YamlPropertyName("$custom")]
+            public string? Custom { get; set; }
+
+            public int Value { get; set; }
+        }
+
+        [Fact]
+        public void NonMetadataDollarPropertyIsAllowedInBlockYaml()
+        {
+            WithDollarProperty result = YamlSerializer.Deserialize<WithDollarProperty>("$custom: hello\nValue: 42\n", s_preserve)!;
+            Assert.Equal("hello", result.Custom);
+            Assert.Equal(42, result.Value);
+        }
     }
 
     [YamlSourceGenerationOptions(ReferenceHandler = YamlKnownReferenceHandler.PreserveAll)]

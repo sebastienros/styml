@@ -125,6 +125,8 @@ namespace System.Text.Yaml.Tests
             Expect(handling, () => YamlSerializer.Deserialize<IDictionary<string, string>>("a: x\na: y", options)!["a"], "y", "x");
             Expect(handling, () => YamlSerializer.Deserialize<IReadOnlyDictionary<string, string>>("a: x\na: y", options)!["a"], "y", "x");
             Expect(handling, () => YamlSerializer.Deserialize<ImmutableDictionary<string, string>>("a: x\na: y", options)!["a"], "y", "x");
+            Expect(handling, () => YamlSerializer.Deserialize<ImmutableSortedDictionary<string, string>>("a: x\na: y", options)!["a"], "y", "x");
+            Expect(handling, () => YamlSerializer.Deserialize<ImmutableSortedDictionary<int, string>>("1: x\n\"01\": y", options)![1], "y", "x");
             Expect(handling, () => (string?)YamlSerializer.Deserialize<System.Collections.Hashtable>("a: x\na: y", options)!["a"]?.ToString(), "y", "x");
             Expect(handling, () => YamlSerializer.Deserialize<Dictionary<int, string>>("1: x\n\"1\": y", options)![1], "y", "x");
             Expect(handling, () => YamlSerializer.Deserialize<WithExtension>("A: a\nk: x\nk: y", options)!.Extra!["k"].ToString(), "y", "x");
@@ -256,6 +258,16 @@ namespace System.Text.Yaml.Tests
             public YamlObject Extra { get; set; } = new() { ["seed"] = 0, ["k"] = 0 };
         }
 
+        public class SeededReadOnlyExtension
+        {
+            public Dictionary<string, object> Backing { get; } = new() { ["seed"] = 0, ["k"] = 0 };
+
+            [YamlExtensionData]
+            public IReadOnlyDictionary<string, object> Extra { get; set; }
+
+            public SeededReadOnlyExtension() => Extra = Backing;
+        }
+
         public class SeededExtensionCtor
         {
             public SeededExtensionCtor(int a) => A = a;
@@ -284,6 +296,7 @@ namespace System.Text.Yaml.Tests
                 ("read-only member", y => { var v = YamlSerializer.Deserialize<ReadOnlyMember>("D: " + y, options)!; return (v.D["seed"], v.D["k"]); }),
                 ("non-generic dictionary", y => { var v = YamlSerializer.Deserialize<PopulatedHashtable>("D: " + y, options)!; return (Int(v.D["seed"]), Int(v.D["k"])); }),
                 ("extension data", y => { var v = YamlSerializer.Deserialize<SeededExtension>(y, options)!; return (Int(v.Extra["seed"]), Int(v.Extra["k"])); }),
+                ("read-only extension data", y => { var v = YamlSerializer.Deserialize<SeededReadOnlyExtension>(y, options)!; Assert.Same(v.Backing, v.Extra); return (Int(v.Extra["seed"]), Int(v.Extra["k"])); }),
                 ("element extension data", y => { var v = YamlSerializer.Deserialize<SeededElementExtension>(y, options)!; return (v.Extra["seed"].ValueKind == YamlValueKind.Undefined ? 0 : v.Extra["seed"].GetInt32(), v.Extra["k"].GetInt32()); }),
                 ("node extension data", y => { var v = YamlSerializer.Deserialize<SeededNodeExtension>(y, options)!; return (Int(v.Extra["seed"]), Int(v.Extra["k"])); }),
                 ("extension data, constructor", y => { var v = YamlSerializer.Deserialize<SeededExtensionCtor>("{A: 1, " + y.TrimStart('{'), options)!; return (Int(v.Extra["seed"]), Int(v.Extra["k"])); }),
