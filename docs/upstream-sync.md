@@ -27,19 +27,17 @@ for replays the .NET SDK of `global.json` (pass B is a file-based C# app).
 `follow` in `baseline.json` decides what "upstream" means. It is the owner's choice, made once and changed by editing
 the record:
 
-- **Servicing tags of the baseline's release** (the default): `{"line": "servicing", "tags": "^v11\\.0\\.[0-9]+$"}`.
+- **`main`, or the next major release's tag** (`main` is the default): `{"line": "main", "ref": "main"}`, or
+  `{"line": "major", "tags": "^v12\\.0\\.0$"}`. Following `main` brings new features (new APIs, new converters,
+  new attributes), bug fixes, and security patches ported from servicing branches as they land. Expect larger
+  merges than servicing-only syncs, with some conflicts against Styml's YAML work and new upstream files that may
+  need a YAML design (see "No counterpart" below).
+- **Servicing tags of the baseline's release**: `{"line": "servicing", "tags": "^v11\\.0\\.[0-9]+$"}`.
   The highest `v11.0.N` tag is the target. Servicing releases carry bug and security fixes only, so each sync is small
-  (a few files, usually no API) and can follow every Patch Tuesday. Styml stays on the System.Text.Json of .NET 11
-  until the owner moves to the next line.
-- **`main`, or the next major release's tag**: `{"line": "main", "ref": "main"}`, or
-  `{"line": "major", "tags": "^v12\\.0\\.0$"}`. This brings features (new APIs, new converters, new attributes)
-  as they land. Expect a planned merge per release rather than a routine one: in the three months after `v11.0.0`,
-  `main` changed about 100 imported files, a dozen of which conflict with Styml's YAML work and several more that
-  merge cleanly but need a YAML design (see "No counterpart" below). Following `main` between releases means
-  re-merging moving code; syncing to the major tag once it ships is usually less work.
+  (a few files, usually no API) and can follow every Patch Tuesday while staying on the System.Text.Json of .NET 11.
 
-The two can be combined: follow servicing during a release, then sync once to the next major tag and switch the
-pattern to its servicing tags.
+The two can be combined if you want to pause feature intake: follow servicing during a release, then sync once to
+the next major tag or back to `main`.
 
 ## The report
 
