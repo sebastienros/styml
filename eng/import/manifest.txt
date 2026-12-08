@@ -24,16 +24,28 @@ file THIRD-PARTY-NOTICES.TXT                                              docs/u
 file src/libraries/Common/src/Polyfills/ArrayPolyfills.cs                 src/Vendored/Common/Polyfills/ArrayPolyfills.cs
 file src/libraries/Common/src/Polyfills/BitArrayPolyfills.cs              src/Vendored/Common/Polyfills/BitArrayPolyfills.cs
 file src/libraries/Common/src/Polyfills/BitConverterPolyfills.cs          src/Vendored/Common/Polyfills/BitConverterPolyfills.cs
+file src/libraries/Common/src/Polyfills/CharPolyfills.cs                  src/Vendored/Common/Polyfills/CharPolyfills.cs
+file src/libraries/Common/src/Polyfills/CollectionsPolyfills.cs           src/Vendored/Common/Polyfills/CollectionsPolyfills.cs
+file src/libraries/Common/src/Polyfills/ConcurrentDictionaryPolyfills.cs  src/Vendored/Common/Polyfills/ConcurrentDictionaryPolyfills.cs
 file src/libraries/Common/src/Polyfills/DictionaryPolyfills.cs            src/Vendored/Common/Polyfills/DictionaryPolyfills.cs
 file src/libraries/Common/src/Polyfills/DoublePolyfills.cs                src/Vendored/Common/Polyfills/DoublePolyfills.cs
-file src/libraries/Common/src/Polyfills/ReflectionPolyfills.cs            src/Vendored/Common/Polyfills/ReflectionPolyfills.cs
+file src/libraries/Common/src/Polyfills/EnumPolyfills.cs                  src/Vendored/Common/Polyfills/EnumPolyfills.cs
+file src/libraries/Common/src/Polyfills/MethodInfoPolyfills.cs            src/Vendored/Common/Polyfills/MethodInfoPolyfills.cs
+file src/libraries/Common/src/Polyfills/ReadOnlySequencePolyfills.cs      src/Vendored/Common/Polyfills/ReadOnlySequencePolyfills.cs
 file src/libraries/Common/src/Polyfills/RuntimeHelpersPolyfills.cs        src/Vendored/Common/Polyfills/RuntimeHelpersPolyfills.cs
 file src/libraries/Common/src/Polyfills/SinglePolyfills.cs                src/Vendored/Common/Polyfills/SinglePolyfills.cs
 file src/libraries/Common/src/Polyfills/StackPolyfills.cs                 src/Vendored/Common/Polyfills/StackPolyfills.cs
 file src/libraries/Common/src/Polyfills/StopwatchPolyfills.cs             src/Vendored/Common/Polyfills/StopwatchPolyfills.cs
 file src/libraries/Common/src/Polyfills/StreamMemoryPolyfills.cs          src/Vendored/Common/Polyfills/StreamMemoryPolyfills.cs
 file src/libraries/Common/src/Polyfills/StringBuilderPolyfills.cs         src/Vendored/Common/Polyfills/StringBuilderPolyfills.cs
+file src/libraries/Common/src/Polyfills/StringPolyfills.cs                src/Vendored/Common/Polyfills/StringPolyfills.cs
+file src/libraries/Common/src/Polyfills/StringPolyfills.Create.cs         src/Vendored/Common/Polyfills/StringPolyfills.Create.cs
+file src/libraries/Common/src/Polyfills/TypePolyfills.cs                  src/Vendored/Common/Polyfills/TypePolyfills.cs
+file src/libraries/Common/src/Polyfills/UInt64Polyfills.cs                src/Vendored/Common/Polyfills/UInt64Polyfills.cs
+file src/libraries/Common/src/Polyfills/VolatilePolyfills.cs              src/Vendored/Common/Polyfills/VolatilePolyfills.cs
 file src/libraries/Common/src/System/Buffers/ArrayBufferWriter.cs         src/Vendored/Common/System/Buffers/ArrayBufferWriter.cs
+file src/libraries/Common/src/System/Buffers/SpanAction.cs                src/Vendored/Common/System/Buffers/SpanAction.cs
+file src/libraries/Common/src/System/Collections/HashHelpers.cs           src/Vendored/Common/System/Collections/HashHelpers.cs
 file src/libraries/Common/src/System/Collections/Generic/EnumerableHelpers.cs  src/Vendored/Common/System/Collections/Generic/EnumerableHelpers.cs
 file src/libraries/Common/src/System/Collections/Generic/ValueListBuilder.cs   src/Vendored/Common/System/Collections/Generic/ValueListBuilder.cs
 file src/libraries/Common/src/System/Collections/Generic/ValueListBuilder.Pop.cs src/Vendored/Common/System/Collections/Generic/ValueListBuilder.Pop.cs
@@ -44,7 +56,10 @@ file src/libraries/Common/src/System/Text/Json/PooledByteBufferWriter.cs  src/Ve
 file src/libraries/Common/src/System/Text/ValueStringBuilder.cs           src/Vendored/Common/System/Text/ValueStringBuilder.cs
 file src/libraries/Common/src/Roslyn/DiagnosticDescriptorHelper.cs        src/Vendored/Common/Roslyn/DiagnosticDescriptorHelper.cs
 file src/libraries/Common/src/Roslyn/GetBestTypeByMetadataName.cs         src/Vendored/Common/Roslyn/GetBestTypeByMetadataName.cs
+file src/libraries/Common/src/Roslyn/MemorySafetyRulesPolyfills.cs        src/Vendored/Common/Roslyn/MemorySafetyRulesPolyfills.cs
 file src/libraries/Common/src/SourceGenerators/CSharpSyntaxUtilities.cs   src/Vendored/Common/SourceGenerators/CSharpSyntaxUtilities.cs
+file src/libraries/Common/src/SourceGenerators/ContainingTypeUtilities.cs src/Vendored/Common/SourceGenerators/ContainingTypeUtilities.cs
+file src/libraries/Common/src/SourceGenerators/DeclarationHeader.cs       src/Vendored/Common/SourceGenerators/DeclarationHeader.cs
 file src/libraries/Common/src/SourceGenerators/ImmutableEquatableArray.cs src/Vendored/Common/SourceGenerators/ImmutableEquatableArray.cs
 file src/libraries/Common/src/SourceGenerators/SourceWriter.cs            src/Vendored/Common/SourceGenerators/SourceWriter.cs
 file src/libraries/Common/src/SourceGenerators/TypeModelHelper.cs         src/Vendored/Common/SourceGenerators/TypeModelHelper.cs
@@ -55,14 +70,12 @@ file src/libraries/Common/src/SkipLocalsInit.cs                           src/Ve
 file src/libraries/Common/src/Polyfills/ExceptionPolyfills.cs             src/Vendored/Common/Polyfills/ExceptionPolyfills.cs
 file src/libraries/Common/src/Polyfills/MemoryExtensionsPolyfills.cs      src/Vendored/Common/Polyfills/MemoryExtensionsPolyfills.cs
 file src/libraries/Common/src/Polyfills/EncodingPolyfills.cs              src/Vendored/Common/Polyfills/EncodingPolyfills.cs
-file src/libraries/Common/src/System/StringPolyfills.cs                   src/Vendored/Common/System/StringPolyfills.cs
 file src/libraries/Common/src/System/Buffers/SearchValuesPolyfills.cs     src/Vendored/Common/System/Buffers/SearchValuesPolyfills.cs
 file src/libraries/Common/src/System/Text/AsciiPolyfills.cs               src/Vendored/Common/System/Text/AsciiPolyfills.cs
 
 # --- $(CoreLibSharedDir) = src/libraries/System.Private.CoreLib/src ----------------------------
 file src/libraries/System.Private.CoreLib/src/System/Marvin.cs            src/Vendored/CoreLib/System/Marvin.cs
 file src/libraries/System.Private.CoreLib/src/System/ObsoleteAttribute.cs src/Vendored/CoreLib/System/ObsoleteAttribute.cs
-file src/libraries/System.Private.CoreLib/src/System/Collections/HashHelpers.cs src/Vendored/CoreLib/System/Collections/HashHelpers.cs
 file src/libraries/System.Private.CoreLib/src/System/Collections/Generic/DebugViewDictionaryItem.cs src/Vendored/CoreLib/System/Collections/Generic/DebugViewDictionaryItem.cs
 file src/libraries/System.Private.CoreLib/src/System/Collections/Generic/ICollectionDebugView.cs src/Vendored/CoreLib/System/Collections/Generic/ICollectionDebugView.cs
 file src/libraries/System.Private.CoreLib/src/System/Collections/Generic/IDictionaryDebugView.cs src/Vendored/CoreLib/System/Collections/Generic/IDictionaryDebugView.cs
@@ -71,6 +84,7 @@ file src/libraries/System.Private.CoreLib/src/System/Collections/ObjectModel/Col
 file src/libraries/System.Private.CoreLib/src/System/Diagnostics/CodeAnalysis/DynamicDependencyAttribute.cs src/Vendored/CoreLib/System/Diagnostics/CodeAnalysis/DynamicDependencyAttribute.cs
 file src/libraries/System.Private.CoreLib/src/System/Diagnostics/CodeAnalysis/DynamicallyAccessedMemberTypes.cs src/Vendored/CoreLib/System/Diagnostics/CodeAnalysis/DynamicallyAccessedMemberTypes.cs
 file src/libraries/System.Private.CoreLib/src/System/Diagnostics/CodeAnalysis/DynamicallyAccessedMembersAttribute.cs src/Vendored/CoreLib/System/Diagnostics/CodeAnalysis/DynamicallyAccessedMembersAttribute.cs
+file src/libraries/System.Private.CoreLib/src/System/Diagnostics/CodeAnalysis/ExperimentalAttribute.cs src/Vendored/CoreLib/System/Diagnostics/CodeAnalysis/ExperimentalAttribute.cs
 file src/libraries/System.Private.CoreLib/src/System/Diagnostics/CodeAnalysis/FeatureSwitchDefinitionAttribute.cs src/Vendored/CoreLib/System/Diagnostics/CodeAnalysis/FeatureSwitchDefinitionAttribute.cs
 file src/libraries/System.Private.CoreLib/src/System/Diagnostics/CodeAnalysis/NullableAttributes.cs src/Vendored/CoreLib/System/Diagnostics/CodeAnalysis/NullableAttributes.cs
 file src/libraries/System.Private.CoreLib/src/System/Diagnostics/CodeAnalysis/RequiresDynamicCodeAttribute.cs src/Vendored/CoreLib/System/Diagnostics/CodeAnalysis/RequiresDynamicCodeAttribute.cs

@@ -438,7 +438,7 @@ namespace System.Text.Yaml.Serialization
                                 }
                                 else
                                 {
-                                    ThrowHelper.ThrowUnexpectedMetadataException(propertyName, ref reader, ref state);
+                                    ThrowHelper.ThrowYamlException_MetadataUnexpectedProperty(propertyName, ref state);
                                 }
                             }
                         }

@@ -3,12 +3,90 @@
 
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace System.Text.Yaml.Nodes.Tests
 {
     public static partial class YamlNodeTests
     {
+        [ConditionalTheory(typeof(PlatformDetection), nameof(PlatformDetection.IsMultithreadingSupported))]
+        [InlineData(true)]
+        [InlineData(false)]
+        public static async Task LazyInitialization_ConcurrentReads_PreserveChildIdentity(bool isArray)
+        {
+            const int ReaderCount = 4;
+            const int IterationCount = 10;
+            // Widen the initialization window so the synchronized readers contend on publication.
+            const int ElementCount = 10_000;
+
+            YamlNode template = isArray ? new YamlArray() : new YamlObject();
+            for (int i = 0; i < ElementCount; i++)
+            {
+                if (template is YamlArray array)
+                {
+                    array.Add(i + 1);
+                }
+                else
+                {
+                    template[$"item{i}"] = i + 1;
+                }
+            }
+
+            string yaml = template.ToYamlString();
+            var parents = new YamlNode[IterationCount];
+            for (int i = 0; i < parents.Length; i++)
+            {
+                parents[i] = YamlNode.Parse(yaml)!;
+            }
+
+            using var barrier = new Barrier(ReaderCount);
+            var readers = new Task<YamlNode[]>[ReaderCount];
+            for (int i = 0; i < readers.Length; i++)
+            {
+                readers[i] = Task.Factory.StartNew(() =>
+                {
+                    var children = new YamlNode[IterationCount];
+                    for (int iteration = 0; iteration < children.Length; iteration++)
+                    {
+                        Assert.True(barrier.SignalAndWait(TimeSpan.FromSeconds(60)));
+                        children[iteration] = parents[iteration][0]!;
+                    }
+
+                    return children;
+                }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            }
+
+            YamlNode[][] results = await Task.WhenAll(readers);
+            for (int iteration = 0; iteration < parents.Length; iteration++)
+            {
+                YamlNode parent = parents[iteration];
+                YamlNode expectedChild = parent[0]!;
+                foreach (YamlNode[] children in results)
+                {
+                    YamlNode child = children[iteration];
+                    Assert.Same(expectedChild, child);
+                    Assert.Same(parent, child.Parent);
+                    Assert.Equal(1, child.GetValue<int>());
+                    Assert.Equal(isArray ? "$[0]" : "$.item0", child.GetPath());
+
+                    if (isArray)
+                    {
+                        Assert.Equal(0, child.GetElementIndex());
+                    }
+                    else
+                    {
+                        Assert.Equal("item0", child.GetPropertyName());
+                    }
+                }
+
+                expectedChild.ReplaceWith(-1);
+                Assert.Null(expectedChild.Parent);
+                Assert.Equal(-1, parent[0]!.GetValue<int>());
+            }
+        }
+
         [Fact]
         public static void YamlTypes_Deserialize()
         {

@@ -40,7 +40,7 @@ namespace System.Text.Yaml.Serialization.Converters
         /// The node read (M5c; since M7a the only one, the lazy path having served only the JSON grammar's default): the
         /// value is parsed into an element with no duplicate check, and its nodes take the handling when they are filled. Under
         /// Error they are filled here, so that a repeated name, compared with the node's comparer, throws System.Text.Json's
-        /// ArgumentException at the read.
+        /// YamlException at the read.
         /// </summary>
         internal static YamlNode? ReadAsBuiltNode(ref Utf8YamlReader reader, YamlSerializerOptions options)
         {

@@ -54,16 +54,9 @@ namespace System.Text.Yaml.Nodes
         /// </returns>
         public bool TryAdd(string propertyName, YamlNode? value, out int index)
         {
-            if (propertyName is null)
-            {
-                ThrowHelper.ThrowArgumentNullException(nameof(propertyName));
-            }
-#if NET9_0
-            bool success = Dictionary.TryAdd(propertyName, value);
-            index = success ? Dictionary.Count - 1 : Dictionary.IndexOf(propertyName);
-#else
+            ArgumentNullException.ThrowIfNull(propertyName);
+
             bool success = Dictionary.TryAdd(propertyName, value, out index);
-#endif
             if (success)
             {
                 value?.AssignParent(this);
@@ -338,9 +331,9 @@ namespace System.Text.Yaml.Nodes
                         {
                             newDictionary[jElementProperty.Name] = node;
                         }
-                        else
+                        else if (!newDictionary.TryAdd(jElementProperty.Name, node))
                         {
-                            newDictionary.Add(jElementProperty.Name, node);
+                            ThrowHelper.ThrowYamlException_DuplicatePropertyNotAllowed(jElementProperty.Name);
                         }
 
                         if (captureComments)
@@ -406,7 +399,7 @@ namespace System.Text.Yaml.Nodes
             // however the order of read/write operations guarantees that that's only
             // possible if the value of _dictionary is non-null.
             yamlElement = _yamlElement;
-            Interlocked.MemoryBarrier();
+            Volatile.ReadBarrier();
             dictionary = _dictionary;
         }
     }

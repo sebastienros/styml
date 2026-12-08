@@ -226,14 +226,7 @@ namespace System.Text.Yaml.Nodes
         {
             List<YamlNode?> list = new(items.Length);
 
-#if NET
             list.AddRange(items);
-#else
-            foreach (YamlNode? item in items)
-            {
-                list.Add(item);
-            }
-#endif
 
             for (int i = 0; i < list.Count; i++)
             {
@@ -417,10 +410,19 @@ namespace System.Text.Yaml.Nodes
                     list = new();
                 }
 
-                // Ensure _jsonElement is written to after _list
-                _list = list;
-                Interlocked.MemoryBarrier();
-                _yamlElement = null;
+                // Ensure only one list instance is published using CompareExchange
+                List<YamlNode?>? exchangedList = Interlocked.CompareExchange(ref _list, list, null);
+                if (exchangedList is null)
+                {
+                    // We won the race and published our list
+                    // Ensure _jsonElement is written to after _list
+                    _yamlElement = null;
+                }
+                else
+                {
+                    // Another thread published a list first
+                    list = exchangedList;
+                }
             }
 
             return list;
@@ -436,7 +438,7 @@ namespace System.Text.Yaml.Nodes
             // however the order of read/write operations guarantees that that's only
             // possible if the value of _list is non-null.
             yamlElement = _yamlElement;
-            Interlocked.MemoryBarrier();
+            Volatile.ReadBarrier();
             list = _list;
         }
 

@@ -372,7 +372,7 @@ namespace System.Text.Yaml.Serialization.Metadata
             !type.IsSealed &&
             !type.IsGenericTypeDefinition &&
             !type.IsPointer &&
-            type != YamlTypeInfo.ObjectType;
+            type != typeof(object);
 
         public static bool IsSupportedDerivedType(Type baseType, Type? derivedType) =>
             baseType.IsAssignableFrom(derivedType) && !derivedType.IsGenericTypeDefinition;

@@ -92,8 +92,10 @@ namespace System.Text.Yaml.Serialization.Tests
             }
         }
 
-        [Fact]
-        public async Task RandomReferenceMetadataNotSupported()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task NonMetadataPropertyWithLeadingDollarSignIsAccepted(bool allowOutOfOrderMetadata)
         {
             string yaml = """{"Name":"Jet","$random":10}""";
 
@@ -103,12 +105,14 @@ namespace System.Text.Yaml.Serialization.Tests
 
             Assert.Equal("Jet", employee.Name);
 
-            // Metadata not supported with preserve ref feature on.
+            var options = new YamlSerializerOptions
+            {
+                ReferenceHandler = ReferenceHandler.Preserve,
+                AllowOutOfOrderMetadataProperties = allowOutOfOrderMetadata
+            };
 
-            var options = new YamlSerializerOptions { ReferenceHandler = ReferenceHandler.Preserve };
-
-            YamlException ex = await Assert.ThrowsAsync<YamlException>(() => Serializer.DeserializeWrapper<Employee>(yaml, options));
-            Assert.Equal("$['$random']", ex.Path);
+            employee = await Serializer.DeserializeWrapper<Employee>(yaml, options);
+            Assert.Equal("Jet", employee.Name);
         }
 
         [Fact]

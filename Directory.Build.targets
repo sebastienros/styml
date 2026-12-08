@@ -20,7 +20,7 @@
   <!-- IncludeSpanPolyfills -->
   <ItemGroup Condition="'$(IncludeSpanPolyfills)' == 'true' and '$(TargetFrameworkIdentifier)' != '.NETCoreApp'">
     <Compile Include="$(CommonPath)Polyfills\MemoryExtensionsPolyfills.cs" Link="Vendored\Common\Polyfills\MemoryExtensionsPolyfills.cs" />
-    <Compile Include="$(CommonPath)System\StringPolyfills.cs" Link="Vendored\Common\System\StringPolyfills.cs" />
+    <Compile Include="$(CommonPath)Polyfills\StringPolyfills.cs" Link="Vendored\Common\Polyfills\StringPolyfills.cs" />
     <Compile Include="$(CommonPath)System\Buffers\SearchValuesPolyfills.cs" Link="Vendored\Common\System\Buffers\SearchValuesPolyfills.cs" />
     <Compile Include="$(CommonPath)System\Text\AsciiPolyfills.cs" Link="Vendored\Common\System\Text\AsciiPolyfills.cs" />
     <Compile Include="$(CommonPath)Polyfills\EncodingPolyfills.cs" Link="Vendored\Common\Polyfills\EncodingPolyfills.cs" />

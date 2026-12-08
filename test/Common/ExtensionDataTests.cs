@@ -4,10 +4,12 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Yaml.Nodes;
+using System.Text.Yaml.Serialization.Metadata;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -1627,14 +1629,50 @@ namespace System.Text.Yaml.Serialization.Tests
             Assert.Equal(expected, actual);
         }
 
-        [Fact]
-        public async Task IReadOnlyDictionary_PrePopulated_SeedsNewInstance()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task IReadOnlyDictionary_PrePopulated_PreservesContents(bool useReadOnlyDictionary)
         {
             string yaml = """{"MyIntMissing":2, "KeyToOverwrite":"NewValue", "MyInt":1}""";
-            var obj = await Serializer.DeserializeWrapper<ClassWithIReadOnlyDictionaryAlreadyInstantiated>(yaml);
+            var instance = new ClassWithIReadOnlyDictionaryAlreadyInstantiated();
+            if (useReadOnlyDictionary)
+            {
+                instance.MyOverflow = new ReadOnlyDictionary<string, object>((IDictionary<string, object>)instance.MyOverflow);
+            }
+
+            IReadOnlyDictionary<string, object> original = instance.MyOverflow;
+            int assignments = 0;
+            YamlSerializerOptions options = Serializer.GetDefaultOptionsWithMetadataModifier(typeInfo =>
+            {
+                if (typeInfo.Type == typeof(ClassWithIReadOnlyDictionaryAlreadyInstantiated))
+                {
+                    typeInfo.CreateObject = () => instance;
+                    YamlPropertyInfo property = typeInfo.Properties.Single(p => p.IsExtensionData);
+                    Action<object, object> setter = property.Set;
+                    property.Set = (obj, value) =>
+                    {
+                        assignments++;
+                        setter(obj, value);
+                    };
+                }
+            });
+
+            var obj = await Serializer.DeserializeWrapper<ClassWithIReadOnlyDictionaryAlreadyInstantiated>(yaml, options);
 
             Assert.NotNull(obj.MyOverflow);
             Assert.Equal(1, obj.MyInt);
+            Assert.Equal(useReadOnlyDictionary ? 1 : 0, assignments);
+            if (useReadOnlyDictionary)
+            {
+                Assert.NotSame(original, obj.MyOverflow);
+                Assert.Equal(2, original.Count);
+                Assert.Equal("OldValue", ((YamlElement)original["KeyToOverwrite"]).GetString());
+            }
+            else
+            {
+                Assert.Same(original, obj.MyOverflow);
+            }
 
             // Should have the existing key from the initializer
             Assert.True(obj.MyOverflow.ContainsKey("ExistingKey"));
@@ -1649,14 +1687,50 @@ namespace System.Text.Yaml.Serialization.Tests
             Assert.Equal("NewValue", ((YamlElement)obj.MyOverflow["KeyToOverwrite"]).GetString());
         }
 
-        [Fact]
-        public async Task IReadOnlyDictionary_PrePopulated_YamlElement_SeedsNewInstance()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task IReadOnlyDictionary_PrePopulated_YamlElement_PreservesContents(bool useReadOnlyDictionary)
         {
             string yaml = """{"MyIntMissing":2, "KeyToOverwrite":"NewValue", "MyInt":1}""";
-            var obj = await Serializer.DeserializeWrapper<ClassWithIReadOnlyDictionaryYamlElementAlreadyInstantiated>(yaml);
+            var instance = new ClassWithIReadOnlyDictionaryYamlElementAlreadyInstantiated();
+            if (useReadOnlyDictionary)
+            {
+                instance.MyOverflow = new ReadOnlyDictionary<string, YamlElement>((IDictionary<string, YamlElement>)instance.MyOverflow);
+            }
+
+            IReadOnlyDictionary<string, YamlElement> original = instance.MyOverflow;
+            int assignments = 0;
+            YamlSerializerOptions options = Serializer.GetDefaultOptionsWithMetadataModifier(typeInfo =>
+            {
+                if (typeInfo.Type == typeof(ClassWithIReadOnlyDictionaryYamlElementAlreadyInstantiated))
+                {
+                    typeInfo.CreateObject = () => instance;
+                    YamlPropertyInfo property = typeInfo.Properties.Single(p => p.IsExtensionData);
+                    Action<object, object> setter = property.Set;
+                    property.Set = (obj, value) =>
+                    {
+                        assignments++;
+                        setter(obj, value);
+                    };
+                }
+            });
+
+            var obj = await Serializer.DeserializeWrapper<ClassWithIReadOnlyDictionaryYamlElementAlreadyInstantiated>(yaml, options);
 
             Assert.NotNull(obj.MyOverflow);
             Assert.Equal(1, obj.MyInt);
+            Assert.Equal(useReadOnlyDictionary ? 1 : 0, assignments);
+            if (useReadOnlyDictionary)
+            {
+                Assert.NotSame(original, obj.MyOverflow);
+                Assert.Equal(2, original.Count);
+                Assert.Equal("OldValue", original["KeyToOverwrite"].GetString());
+            }
+            else
+            {
+                Assert.Same(original, obj.MyOverflow);
+            }
 
             // Should have the existing key from the initializer
             Assert.True(obj.MyOverflow.ContainsKey("ExistingKey"));

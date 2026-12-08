@@ -54,7 +54,9 @@ namespace System.Text.Yaml.SourceGeneration.Tests
         [YamlSerializable(typeof(NullableEnumUnion))]
         [YamlSerializable(typeof(RecursiveNat))]
         [YamlSerializable(typeof(RecursiveNatReversed))]
+#if false // ActiveIssue https://github.com/dotnet/roslyn/issues/85762
         [YamlSerializable(typeof(NullableNat))]
+#endif
         [YamlSerializable(typeof(SelfReferentialUnion))]
         [YamlSerializable(typeof(ShapeUnion))]
         [YamlSerializable(typeof(WritableUnion))]
@@ -120,7 +122,9 @@ namespace System.Text.Yaml.SourceGeneration.Tests
         [YamlSerializable(typeof(NullableEnumUnion))]
         [YamlSerializable(typeof(RecursiveNat))]
         [YamlSerializable(typeof(RecursiveNatReversed))]
+#if false // ActiveIssue https://github.com/dotnet/roslyn/issues/85762
         [YamlSerializable(typeof(NullableNat))]
+#endif
         [YamlSerializable(typeof(SelfReferentialUnion))]
         [YamlSerializable(typeof(ShapeUnion))]
         [YamlSerializable(typeof(WritableUnion))]

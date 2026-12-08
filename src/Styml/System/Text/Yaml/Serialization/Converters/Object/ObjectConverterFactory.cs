@@ -34,8 +34,6 @@ namespace System.Text.Yaml.Serialization.Converters
             return true;
         }
 
-        [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2026:RequiresUnreferencedCode",
-            Justification = "The ctor is marked RequiresUnreferencedCode.")]
         [UnconditionalSuppressMessage("ReflectionAnalysis", "IL2067:UnrecognizedReflectionPattern",
             Justification = "The ctor is marked RequiresUnreferencedCode.")]
         public override YamlConverter CreateConverter(Type typeToConvert, YamlSerializerOptions options)
@@ -58,6 +56,7 @@ namespace System.Text.Yaml.Serialization.Converters
             else
             {
                 int parameterCount = parameters.Length;
+                bool hasOutParameter = false;
 
                 foreach (ParameterInfo parameter in parameters)
                 {
@@ -65,6 +64,7 @@ namespace System.Text.Yaml.Serialization.Converters
                     // and may reference unsupported types (e.g. Task).
                     if (parameter.IsOut)
                     {
+                        hasOutParameter = true;
                         continue;
                     }
 
@@ -79,9 +79,9 @@ namespace System.Text.Yaml.Serialization.Converters
                     YamlTypeInfo.ValidateType(parameterType);
                 }
 
-                if (parameterCount <= YamlConstants.UnboxedParameterCountThreshold)
+                if (parameterCount <= YamlConstants.UnboxedParameterCountThreshold && !hasOutParameter)
                 {
-                    Type placeHolderType = YamlTypeInfo.ObjectType;
+                    Type placeHolderType = typeof(object);
                     Type[] typeArguments = new Type[YamlConstants.UnboxedParameterCountThreshold + 1];
 
                     typeArguments[0] = typeToConvert;
@@ -119,7 +119,7 @@ namespace System.Text.Yaml.Serialization.Converters
                 }
                 else
                 {
-                    converterType = typeof(LargeObjectWithParameterizedConstructorConverterWithReflection<>).MakeGenericType(typeToConvert);
+                    converterType = typeof(LargeObjectWithParameterizedConstructorConverter<>).MakeGenericType(typeToConvert);
                 }
             }
 

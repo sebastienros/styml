@@ -1181,7 +1181,7 @@ namespace System.Text.Yaml
             {
                 Debug.Assert(_effectiveYamlTypeInfoResolver is null, "an effective resolver always returns metadata");
 
-                if (type == YamlTypeInfo.ObjectType)
+                if (type == typeof(object))
                 {
                     // If the resolver does not provide a YamlTypeInfo<object> instance, fill
                     // with the serialization-only converter to enable polymorphic serialization.

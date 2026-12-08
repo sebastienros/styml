@@ -26,6 +26,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="$(CommonPath)Polyfills\StringPolyfills.cs" Link="Common\Polyfills\StringPolyfills.cs" />
+    <Compile Include="$(CommonPath)Polyfills\StringPolyfills.Create.cs" Link="Common\Polyfills\StringPolyfills.Create.cs" />
+    <Compile Include="$(CommonPath)System\Buffers\SpanAction.cs" Link="Common\System\Buffers\SpanAction.cs" />
+    <Compile Include="$(CoreLibSharedDir)System\Diagnostics\CodeAnalysis\ExperimentalAttribute.cs" Link="Common\System\Diagnostics\CodeAnalysis\ExperimentalAttribute.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="$(CoreLibSharedDir)System\Diagnostics\CodeAnalysis\SetsRequiredMembersAttribute.cs" Link="Common\System\Diagnostics\CodeAnalysis\SetsRequiredMembersAttribute.cs" />
     <Compile Include="$(CoreLibSharedDir)System\Numerics\Hashing\HashHelpers.cs" Link="Common\System\Numerics\Hashing\HashHelpers.cs" />
     <Compile Include="$(CoreLibSharedDir)System\Runtime\CompilerServices\IsExternalInit.cs" Link="Common\System\Runtime\CompilerServices\IsExternalInit.cs" />
@@ -33,7 +40,10 @@
     <Compile Include="$(CoreLibSharedDir)System\Runtime\CompilerServices\RequiredMemberAttribute.cs" Link="Common\System\Runtime\CompilerServices\RequiredMemberAttribute.cs" />
     <Compile Include="$(CommonPath)\Roslyn\DiagnosticDescriptorHelper.cs" Link="Common\Roslyn\DiagnosticDescriptorHelper.cs" />
     <Compile Include="$(CommonPath)\Roslyn\GetBestTypeByMetadataName.cs" Link="Common\Roslyn\GetBestTypeByMetadataName.cs" />
+    <Compile Include="$(CommonPath)\Roslyn\MemorySafetyRulesPolyfills.cs" Link="Common\Roslyn\MemorySafetyRulesPolyfills.cs" />
     <Compile Include="$(CommonPath)\SourceGenerators\CSharpSyntaxUtilities.cs" Link="Common\SourceGenerators\CSharpSyntaxUtilities.cs" />
+    <Compile Include="$(CommonPath)\SourceGenerators\ContainingTypeUtilities.cs" Link="Common\SourceGenerators\ContainingTypeUtilities.cs" />
+    <Compile Include="$(CommonPath)\SourceGenerators\DeclarationHeader.cs" Link="Common\SourceGenerators\DeclarationHeader.cs" />
     <Compile Include="$(CommonPath)\SourceGenerators\ImmutableEquatableArray.cs" Link="Common\SourceGenerators\ImmutableEquatableArray.cs" />
     <Compile Include="$(CommonPath)\SourceGenerators\SourceWriter.cs" Link="Common\SourceGenerators\SourceWriter.cs" />
     <Compile Include="$(CommonPath)\SourceGenerators\TypeModelHelper.cs" Link="Common\SourceGenerators\TypeModelHelper.cs" />
@@ -72,7 +82,6 @@
     <Compile Include="..\Styml\System\Text\Yaml\YamlDuplicateKeyHandling.cs" Link="Common\System\Text\Yaml\YamlDuplicateKeyHandling.cs" />
     <Compile Include="..\Styml\System\Text\Yaml\Serialization\YamlMappingOrder.cs" Link="Common\System\Text\Yaml\Serialization\YamlMappingOrder.cs" />
     <Compile Include="..\Styml\System\Text\Yaml\Serialization\YamlValueType.cs" Link="Common\System\Text\Yaml\Serialization\YamlValueType.cs" />
-    <Compile Include="..\Common\ThrowHelper.cs" Link="Common\System\Text\Yaml\ThrowHelper.cs" />
     <Compile Include="Helpers\SourceGeneratorHelpers.cs" />
     <Compile Include="Helpers\KnownTypeSymbols.cs" />
     <Compile Include="Helpers\RoslynExtensions.cs" />

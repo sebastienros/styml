@@ -23,7 +23,7 @@ namespace System.Text.Yaml
         /// </remarks>
         public Utf8YamlReader(ReadOnlySequence<byte> yamlData, bool isFinalBlock, YamlReaderState state)
         {
-            _buffer = yamlData.First.Span;
+            _buffer = yamlData.FirstSpan;
 
             _isFinalBlock = isFinalBlock;
             _isInputSequence = true;

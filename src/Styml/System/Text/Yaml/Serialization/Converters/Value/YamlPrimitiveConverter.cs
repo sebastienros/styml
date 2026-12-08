@@ -47,9 +47,7 @@ namespace System.Text.Yaml.Serialization.Converters
             {
                 pattern = schemaType is YamlSchemaType.Integer
                     ? @"^-?(?:0|[1-9]\d*)$"
-                    : isIeeeFloatingPoint
-                        ? @"^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$"
-                        : @"^-?(?:0|[1-9]\d*)(?:\.\d+)?$";
+                    : @"^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$";
 
                 schemaType |= YamlSchemaType.String;
             }

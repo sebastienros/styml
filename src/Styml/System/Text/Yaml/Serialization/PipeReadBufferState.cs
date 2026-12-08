@@ -78,11 +78,7 @@ namespace System.Text.Yaml.Serialization
             if (_sequence.IsSingleSegment)
             {
                 reader = new Utf8YamlReader(
-#if NET
                     _sequence.FirstSpan,
-#else
-                    _sequence.First.Span,
-#endif
                     IsFinalBlock, yamlReaderState);
             }
             else
@@ -102,7 +98,7 @@ namespace System.Text.Yaml.Serialization
                 {
                     if (_sequence.First.Length >= YamlConstants.Utf8Bom.Length)
                     {
-                        if (_sequence.First.Span.StartsWith(YamlConstants.Utf8Bom))
+                        if (_sequence.FirstSpan.StartsWith(YamlConstants.Utf8Bom))
                         {
                             _sequence = _sequence.Slice((byte)YamlConstants.Utf8Bom.Length);
                         }

@@ -752,7 +752,7 @@ namespace System.Text.Yaml.Serialization.Metadata
                 potentialNumberType == typeof(System.Numerics.Decimal64) ||
                 potentialNumberType == typeof(System.Numerics.Decimal128) ||
 #endif
-                potentialNumberType == YamlTypeInfo.ObjectType;
+                potentialNumberType == typeof(object);
         }
 
         /// <summary>
@@ -969,14 +969,13 @@ namespace System.Text.Yaml.Serialization.Metadata
                     if (reader.YamlHasNodeRef)
                     {
                         // M5b: an anchor or an alias goes through TryRead.
-                        converter.TryRead(ref reader, YamlTypeInfo.ObjectType, Options, ref state, out object? read, out _);
+                        converter.TryRead(ref reader, typeof(object), Options, ref state, out object? read, out _);
                         value = read!;
                     }
                     else
                     {
-                        value = converter.Read(ref reader, YamlTypeInfo.ObjectType, Options)!;
+                        value = converter.Read(ref reader, typeof(object), Options)!;
                     }
-
                     AddProperty(in state.Current, dictionaryObjectValue, value);
                 }
             }
@@ -1092,7 +1091,7 @@ namespace System.Text.Yaml.Serialization.Metadata
         {
             Debug.Assert(this == state.Current.YamlTypeInfo.ExtensionDataProperty);
 
-            if (YamlTypeInfo.ElementType == YamlTypeInfo.ObjectType && reader.TokenType == YamlTokenType.Null)
+            if (YamlTypeInfo.ElementType == typeof(object) && reader.TokenType == YamlTokenType.Null)
             {
                 value = null;
                 return true;

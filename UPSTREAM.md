@@ -5,9 +5,9 @@ Styml is derived from `System.Text.Json` in [dotnet/runtime](https://github.com/
 | | |
 |---|---|
 | Repository | https://github.com/dotnet/runtime |
-| Ref | `v11.0.0` |
-| Commit | `deae2e32bf0e018e09d64597b7c59b62b73bb3ce` |
-| Synced | 2026-11-17 |
+| Ref | `main` |
+| Commit | `6d574553e558082e62acb45eec182efb57f44762` |
+| Synced | 2026-12-08 |
 | Record | `eng/upstream/baseline.json` (machine-readable: ref, commit, sync date, followed line, imported paths); `eng/upstream/check` fails if this table or the Syncs section disagrees with it |
 | License | MIT, © .NET Foundation and Contributors; Styml's own code MIT, © Sébastien Ros (see `LICENSE`, `THIRD-PARTY-NOTICES.txt`) |
 
@@ -17,6 +17,7 @@ One line per sync with dotnet/runtime, oldest first, written by `eng/upstream/sy
 brings the changes in. The procedure is in [docs/upstream-sync.md](docs/upstream-sync.md).
 
 - 2026-11-17 · `v11.0.0` · `deae2e32bf0e018e09d64597b7c59b62b73bb3ce` · import (eng/import, then eng/rename passes A and B)
+- 2026-12-08 · `main` · `6d574553e558082e62acb45eec182efb57f44762` · sync from `v11.0.0`: 80 files merged, 1 added, 7 deleted, 14 resolved by hand
 
 ## How the import is produced
 
@@ -133,7 +134,8 @@ behaviour. Pure infrastructure written for this repo (csprojs, `Directory.*`, `e
 | File | Change | Why |
 |---|---|---|
 | `src/Styml.SourceGeneration/YamlSourceGenerator.Parser.cs` | Member attributes (`[YamlIgnore]`, `[YamlInclude]`, `[YamlRequired]`, `[YamlPropertyName]`, `[YamlPropertyOrder]`, `[YamlExtensionData]`, `[YamlNumberHandling]`, `[YamlObjectCreationHandling]`) are recognised when their containing assembly is `Styml` (new `StymlAssemblyName` constant) instead of the namespace string. | Upstream compares `ContainingAssembly.Name` with `"System.Text.Json"`, which is both its namespace and its assembly name. Here the assembly is `Styml`, so without this every such attribute was ignored by the generator (51 failures in the first net11.0 run of `Styml.Tests`). |
-| `src/Styml/System/Text/Yaml/Serialization/Metadata/ReflectionMemberAccessor.cs` | In the non-.NET branch of `CreateParameterizedConstructor<T>(ConstructorInfo)` (constructors with more than 4 parameters), constructor arguments are mapped to constructor positions skipping `out` parameters, as `ReflectionEmitMemberAccessor` does. Unchanged when there is no `out` parameter. | **Latent upstream bug** exposed by running the netstandard2.0 build: argument arrays exclude `out` parameters (`DefaultYamlTypeInfoResolver.PopulateParameterInfoValues`), but this branch copied them positionally, shifting every later argument (`NonPublicCtors_WithByRefParameters` failed on net481). Upstream only reaches it on netstandard2.0, which it never executes (its .NET Framework build uses the emit accessor). The `#if NET` branch (used when dynamic code is unsupported, e.g. NativeAOT) appears, from reading the code, to do the same positional copy; it was left unchanged and not exercised here. Worth confirming and reporting upstream. |
+| `src/Styml/System/Text/Yaml/Serialization/Metadata/ReflectionMemberAccessor.cs` | *(Resolved by sync to `main` `6d574553e558` / dotnet/runtime#137807.)* Previously carried a non-.NET workaround in `CreateParameterizedConstructor<T>(ConstructorInfo)` mapping non-`out` constructor arguments; upstream fixed both `#if NET` and `#else` branches, so the local deviation was removed. | Upstream fix in dotnet/runtime#137807. |
+| `src/Styml/System/Text/Yaml/Serialization/Converters/Collection/ImmutableSortedDictionaryOfTKeyTValueConverter.cs` | Overrides `ContainsKey` over `SortedDictionary<TKey, TValue>`, matching `ImmutableDictionaryOfTKeyTValueConverter.cs`. | Supports `DuplicateKeyHandling.FirstWins` on the new upstream converter (`dotnet/runtime#137036`). |
 
 ### Product code: the YAML grammar (M3a)
 
@@ -281,7 +283,7 @@ an optional `noThrowOptions` parameter that only the retargets pass. No assertio
 
 | File | Methods |
 |---|---|
-| `test/Common/CollectionTests/CollectionTests.Dictionary.cs` | `DeserializeBuiltInDictionaryWithDuplicatePropertiesThrow`, `DeserializeDictionaryWithDuplicateKeys`, `DeserializeDictionaryWithDuplicateProperties`, `DeserializeNestedDictionaryWithDuplicatePropertiesThrow` |
+| `test/Common/CollectionTests/CollectionTests.Dictionary.cs` | `DeserializeBuiltInDictionaryWithDuplicatePropertiesThrow`, `DeserializeDictionaryWithDuplicateKeys`, `DeserializeDictionaryWithDuplicateProperties`, `DeserializeNestedDictionaryWithDuplicatePropertiesThrow`, `DeserializeImmutableSortedDictionaryUsesKeyComparer`, `DeserializeDictionaryWithAlternateKeyRepresentations` |
 | `test/Common/ConstructorTests/ConstructorTests.ParameterMatching.cs` | `LastParameterWins`, `LastParameterWins_DoesNotGoToExtensionData`, `NumerousPropertiesWork`, `RespectAllowDuplicateProp_DuplicateCtorParam`, `RespectAllowDuplicateProp_Large`, `RespectAllowDuplicateProp_Small` |
 | `test/Common/ConstructorTests/ConstructorTests.Stream.cs` | `ExerciseStreamCodePaths`, `ReadSimpleObjectAsync` |
 | `test/Common/ExtensionDataTests.cs` | `EmptyPropertyNameInExtensionData`, `ExtensionPropertyDuplicateNames`, `ExtensionProperty_DuplicatesThrow` |

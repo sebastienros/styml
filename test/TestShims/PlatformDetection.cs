@@ -50,6 +50,7 @@ namespace System
         public static bool IsNotX86Process => !IsX86Process;
         public static bool Is32BitProcess => IntPtr.Size == 4;
         public static bool Is64BitProcess => IntPtr.Size == 8;
+        public static bool IsNaNPayloadPreservationExpected => !IsRiscV64Process && !IsWasm;
 
         private static readonly Lazy<bool> s_isCheckedRuntime = new Lazy<bool>(() => AssemblyConfigurationEquals("Checked"));
         private static readonly Lazy<bool> s_isReleaseRuntime = new Lazy<bool>(() => AssemblyConfigurationEquals("Release"));

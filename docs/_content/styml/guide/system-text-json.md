@@ -3,7 +3,7 @@ title: Coming from System.Text.Json
 description: Styml is System.Text.Json renamed for YAML. What carries over as it is, what YAML adds, and what behaves differently.
 ---
 
-Styml is a clone of System.Text.Json from [dotnet/runtime](https://github.com/dotnet/runtime) at tag `v11.0.0`,
+Styml is a clone of System.Text.Json from [dotnet/runtime](https://github.com/dotnet/runtime) (`main`, commit `6d574553e558`),
 renamed and adapted to YAML 1.2. Its code, its tests and most of its documentation are System.Text.Json's, so code
 written for System.Text.Json reads the same with `Yaml` in place of `Json`:
 

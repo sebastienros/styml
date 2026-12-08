@@ -3701,7 +3701,7 @@ namespace System.Text.Yaml.Tests
         [Theory, OuterLoop("Very long running test")]
         [MemberData(nameof(YamlOptions_TestData))]
         [SkipOnCoreClr("https://github.com/dotnet/runtime/issues/45464", ~RuntimeConfiguration.Release)]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsBrowser), nameof(PlatformDetection.IsCoreCLR))]
+        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsWasm), nameof(PlatformDetection.IsCoreCLR))]
         public void Writing3MBBase64Bytes(YamlWriterOptions options)
         {
             byte[] value = new byte[3 * 1024 * 1024];
@@ -5071,7 +5071,7 @@ namespace System.Text.Yaml.Tests
         [Theory]
         [MemberData(nameof(YamlOptions_TestData))]
         [OuterLoop("Too slow", typeof(PlatformDetection), nameof(PlatformDetection.IsMonoRuntime))]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsBrowser), nameof(PlatformDetection.IsCoreCLR))]
+        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsWasm), nameof(PlatformDetection.IsCoreCLR))]
         [Trait("category", "jsonoutput")]
         public void EscapeCharacters(YamlWriterOptions options)
         {
@@ -5981,7 +5981,7 @@ namespace System.Text.Yaml.Tests
         [SkipOnTargetFramework(TargetFrameworkMonikers.NetFramework)]
         [MemberData(nameof(WriteValue_TestData))]
         [OuterLoop("Too slow", typeof(PlatformDetection), nameof(PlatformDetection.IsMonoRuntime))]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsBrowser), nameof(PlatformDetection.IsCoreCLR))]
+        [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsWasm), nameof(PlatformDetection.IsCoreCLR))]
         [Trait("category", "jsonoutput")]
         public void WriteNumbers(YamlWriterOptions options, string keyString)
         {

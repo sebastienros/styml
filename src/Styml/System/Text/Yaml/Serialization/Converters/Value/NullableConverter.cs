@@ -29,7 +29,10 @@ namespace System.Text.Yaml.Serialization.Converters
 
         internal override bool OnTryRead(ref Utf8YamlReader reader, Type typeToConvert, YamlSerializerOptions options, scoped ref ReadStack state, out T? value)
         {
-            if (!state.IsContinuation && (reader.TokenType == YamlTokenType.Null || (reader.IsLenientNull && !_elementConverter.IsUntypedConverter)))
+            // IsContinuation can be false when resuming the last suspended frame.
+            if (!state.IsContinuation &&
+                (reader.TokenType == YamlTokenType.Null || (reader.IsLenientNull && !_elementConverter.IsUntypedConverter)) &&
+                state.Current.ObjectState == StackFrameObjectState.None)
             {
                 value = null;
                 return true;

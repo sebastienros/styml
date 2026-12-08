@@ -449,19 +449,7 @@ namespace System.Text.Yaml.Nodes
         {
             ArgumentNullException.ThrowIfNull(propertyName);
 
-#if NET9_0
-            index = Dictionary.IndexOf(propertyName);
-            if (index < 0)
-            {
-                yamlNode = null;
-                return false;
-            }
-
-            yamlNode = Dictionary.GetAt(index).Value;
-            return true;
-#else
             return Dictionary.TryGetValue(propertyName, out yamlNode, out index);
-#endif
         }
 
         /// <inheritdoc/>
@@ -692,17 +680,8 @@ namespace System.Text.Yaml.Nodes
 
             OrderedDictionary<string, YamlNode?> dict = Dictionary;
 
-            if (
-#if NET9_0
-                !dict.TryAdd(propertyName, value)
-#else
-                !dict.TryAdd(propertyName, value, out int index)
-#endif
-                )
+            if (!dict.TryAdd(propertyName, value, out int index))
             {
-#if NET9_0
-                int index = dict.IndexOf(propertyName);
-#endif
                 Debug.Assert(index >= 0);
                 YamlNode? replacedValue = dict.GetAt(index).Value;
 

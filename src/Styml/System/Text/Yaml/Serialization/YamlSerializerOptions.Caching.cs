@@ -191,7 +191,7 @@ namespace System.Text.Yaml
             Debug.Assert(rootValue is not null);
 
             Type runtimeType = rootValue.GetType();
-            if (runtimeType != YamlTypeInfo.ObjectType)
+            if (runtimeType != typeof(object))
             {
                 // To determine the contract for an object value:
                 // 1. Find the YamlTypeInfo for the runtime type with fallback to the nearest ancestor, if not available.
@@ -223,7 +223,7 @@ namespace System.Text.Yaml
             get
             {
                 Debug.Assert(IsReadOnly);
-                return _objectTypeInfo ??= GetTypeInfoInternal(YamlTypeInfo.ObjectType);
+                return _objectTypeInfo ??= GetTypeInfoInternal(typeof(object));
             }
         }
 
@@ -340,7 +340,7 @@ namespace System.Text.Yaml
 
                 for (Type? current = type.BaseType; current != null; current = current.BaseType)
                 {
-                    if (current == YamlTypeInfo.ObjectType)
+                    if (current == typeof(object))
                     {
                         // Avoid falling back to the contract for object since it's polymorphic
                         // and it would try to send us back to the runtime type that isn't supported.

@@ -10,3 +10,5 @@ TestResults/
 .bdn/
 # BenchmarkDotNet run logs (the exports next to them are committed)
 bench/results/**/Styml.Benchmarks.*.log
+__pycache__/
+*.pyc

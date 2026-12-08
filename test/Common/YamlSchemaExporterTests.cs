@@ -224,6 +224,35 @@ namespace System.Text.Yaml.Schema.Tests
             AssertDoesNotMatchSchema(schema, yamlWithUnmappedProperties);
         }
 
+        [Theory]
+        [InlineData(YamlUnmappedMemberHandling.Skip)]
+        [InlineData(YamlUnmappedMemberHandling.Disallow)]
+        [Trait("category", "jsonoutput")]
+        public void TypeWithExtensionData_GlobalUnmappedMemberHandling_AllowsAdditionalProperties(YamlUnmappedMemberHandling unmappedMemberHandling)
+        {
+            const string Yaml = """{"Name":"name","x":42}""";
+            YamlSerializerOptions options = new(Serializer.DefaultOptions) { UnmappedMemberHandling = unmappedMemberHandling };
+            YamlTypeInfo<PocoWithExtensionDataProperty> typeInfo = Serializer.GetTypeInfo<PocoWithExtensionDataProperty>(options);
+
+            PocoWithExtensionDataProperty? value = YamlSerializer.Deserialize(Yaml, typeInfo);
+            Assert.NotNull(value);
+            Assert.NotNull(value.ExtensionData);
+            Assert.Equal(42, Assert.IsType<YamlElement>(value.ExtensionData["x"]).GetInt32());
+
+            string serialized = YamlSerializer.Serialize(value, typeInfo);
+            YamlTestHelper.AssertYamlEqual(Yaml, serialized);
+
+            foreach (YamlNode schema in new[]
+            {
+                options.GetYamlSchemaAsNode(typeof(PocoWithExtensionDataProperty)),
+                typeInfo.GetYamlSchemaAsNode()
+            })
+            {
+                Assert.False(schema.AsObject().ContainsKey("additionalProperties"));
+                AssertDocumentMatchesSchema(schema, YamlNode.Parse(serialized));
+            }
+        }
+
         [Fact]
         public void GetYamlSchemaAsNode_NullInputs_ThrowsArgumentNullException()
         {
@@ -419,5 +448,28 @@ namespace System.Text.Yaml.Schema.Tests
 
         private string FormatYaml(YamlNode? node) =>
             YamlSerializer.Serialize(node, _indentedOptions.GetTypeInfo<YamlNode>());
+
+        [Theory]
+        [InlineData("1E4")]
+        [InlineData("1e-4")]
+        [InlineData("1.23E+4")]
+        [InlineData("-1.23e-4")]
+        public void Decimal_AllowReadingFromString_MatchesScientificNotation(string decimalString)
+        {
+            // Regression test for https://github.com/dotnet/runtime/issues/130868
+            var options = new YamlSerializerOptions
+            {
+                TypeInfoResolver = Serializer.DefaultOptions.TypeInfoResolver,
+                NumberHandling = YamlNumberHandling.AllowReadingFromString
+            };
+
+            YamlNode schema = options.GetYamlSchemaAsNode(typeof(decimal));
+            string pattern = schema["pattern"]!.GetValue<string>();
+            Assert.Matches(pattern, decimalString);
+
+            decimal parsed = YamlSerializer.Deserialize<decimal>($"\"{decimalString}\"", options);
+            Assert.True(decimal.TryParse(decimalString, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out decimal expected));
+            Assert.Equal(expected, parsed);
+        }
     }
 }

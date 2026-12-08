@@ -43,10 +43,7 @@ namespace System.Text.Yaml.Serialization
         /// </exception>
         protected YamlNamingPolicyAttribute(YamlNamingPolicy namingPolicy)
         {
-            if (namingPolicy is null)
-            {
-                ThrowHelper.ThrowArgumentNullException(nameof(namingPolicy));
-            }
+            ArgumentNullException.ThrowIfNull(namingPolicy);
 
             NamingPolicy = namingPolicy;
         }

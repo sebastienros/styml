@@ -5,7 +5,7 @@ the terms given with each.
 
 dotnet/runtime
 --------------
-Source: https://github.com/dotnet/runtime (tag v11.0.0, commit deae2e32bf0e018e09d64597b7c59b62b73bb3ce)
+Source: https://github.com/dotnet/runtime (branch main, commit 6d574553e558082e62acb45eec182efb57f44762)
 Use: Styml is a derivative of System.Text.Json. The library (src/Styml), its source generator
 (src/Styml.SourceGeneration) and their shared sources (src/Common) derive from System.Text.Json's src, gen and
 Common folders, renamed to System.Text.Yaml and adapted to YAML 1.2. src/Vendored holds files that System.Text.Json
