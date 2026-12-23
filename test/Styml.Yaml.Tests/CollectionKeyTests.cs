@@ -888,5 +888,44 @@ namespace System.Text.Yaml.Tests
             using YamlDocument doc = YamlDocument.Parse(yaml);
             Assert.Equal(expected, doc.RootElement.EnumerateObject().First().Name);
         }
+
+        [Theory]
+        [InlineData("def: &a\n  ? *a\n  : 1\nuse: [*a]\n")]
+        [InlineData("def: &a\n  ? *a\n  : 1\nuse:\n  ? *a\n  : 2\n")]
+        [InlineData("def: &a [*a]\nuse:\n  ? *a\n  : 2\n")]
+        public void RecursiveCollectionAliasKey_InExpandedObjectSite_IsImmediatelyRefused(string yaml)
+        {
+            // Raised limits verify that CopyNode rejects the cycle immediately via OpenCount rather than
+            // recursing until MaxDepth or MaxAliasExpansion is exhausted.
+            var loose = new YamlSerializerOptions { MaxDepth = 10_000, MaxAliasExpansion = 100_000 };
+            YamlException ex = Assert.Throws<YamlException>(() => YamlSerializer.Deserialize<Dictionary<string, object>>(yaml, loose));
+            Assert.Contains("contains it", ex.Message);
+        }
+
+        [Fact]
+        public void SelfAliasingCollectionKey_DoesNotOverflowStack()
+        {
+            const string Single = "? &a [*a]\n: value\n";
+            const string Multiple = "? &a [*a]\n: 1\nb: 2\n";
+
+            // DOM: single entry parses without hashing recursive graphs; duplicate check on multiple entries
+            // and DeepEquals reject the recursive key cleanly with YamlException.
+            using (YamlDocument doc1 = YamlDocument.Parse(Single))
+            using (YamlDocument doc2 = YamlDocument.Parse(Single))
+            {
+                Assert.Equal(1, doc1.RootElement.GetPropertyCount());
+                Assert.Throws<YamlException>(() => YamlElement.DeepEquals(doc1.RootElement, doc2.RootElement));
+            }
+
+            Assert.Throws<YamlException>(() => YamlDocument.Parse(Multiple));
+
+            // Mutable node: materializing the collection key rejects the recursive alias.
+            YamlObject node = YamlNode.Parse(Single)!.AsObject();
+            Assert.Throws<YamlException>(() => node.CollectionKeys);
+
+            // Serializer: both object-keyed and typed-keyed dictionaries reject cleanly by default.
+            Assert.Throws<YamlException>(() => YamlSerializer.Deserialize<Dictionary<object, object>>(Single));
+            Assert.Throws<YamlException>(() => YamlSerializer.Deserialize<Dictionary<List<object>, string>>(Single));
+        }
     }
 }

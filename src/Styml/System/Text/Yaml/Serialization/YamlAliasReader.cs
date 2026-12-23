@@ -462,18 +462,35 @@ namespace System.Text.Yaml.Serialization
                                 {
                                     writer.WriteAliasPropertyName(name);
                                 }
-                                else if (AnchorsACollection(ref reader, options, streamPosition: 0))
-                                {
-                                    // M5e: an alias key to a collection outside the copy is written as the node it names.
-                                    YamlAnchorEntry keyEntry = Resolve(ref reader, out YamlAnchorTable keyTable);
-                                    Utf8YamlReader replay = CreateReplayReader(keyEntry, keyTable, ref reader, options);
-                                    writer.WriteStartPropertyKey();
-                                    CopyNode(ref replay, writer, table, options, anchors, writeAnchors);
-                                    writer.WriteEndPropertyKey();
-                                }
                                 else
                                 {
-                                    writer.WritePropertyName(ReadAliasKeyText(ref reader, options));
+                                    YamlAnchorEntry keyEntry = Resolve(ref reader, out YamlAnchorTable keyTable);
+                                    if (keyEntry.OpenCount > 0)
+                                    {
+                                        ThrowHelper.ThrowYamlException_RecursiveAliasExpansion(keyEntry.Name);
+                                    }
+
+                                    if (AnchorsACollection(ref reader, options, streamPosition: 0))
+                                    {
+                                        // M5e: an alias key to a collection outside the copy is written as the node it names.
+                                        Utf8YamlReader replay = CreateReplayReader(keyEntry, keyTable, ref reader, options);
+                                        keyEntry.OpenCount++;
+                                        try
+                                        {
+                                            writer.WriteStartPropertyKey();
+                                            // Anchors inside an expansion are not written: an alias to one is expanded too.
+                                            CopyNode(ref replay, writer, table, options, anchors, writeAnchors: false);
+                                            writer.WriteEndPropertyKey();
+                                        }
+                                        finally
+                                        {
+                                            keyEntry.OpenCount--;
+                                        }
+                                    }
+                                    else
+                                    {
+                                        writer.WritePropertyName(ReadAliasKeyText(ref reader, options));
+                                    }
                                 }
 
                                 break;
