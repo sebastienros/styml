@@ -155,9 +155,9 @@ namespace System.Text.Yaml.Serialization
             _offset = 0;
         }
 
-        public void GetReader(YamlReaderState yamlReaderState, out Utf8YamlReader reader)
+        public Utf8YamlReader GetReader(YamlReaderState yamlReaderState)
         {
-            reader = new Utf8YamlReader(
+            return new Utf8YamlReader(
                 _buffer.AsSpan(_offset, _count),
                 IsFinalBlock,
                 yamlReaderState);

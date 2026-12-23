@@ -52,6 +52,7 @@ namespace System.Text.Yaml.Serialization.Converters
         // This is used to prevent flooding the cache due to exponential bitwise combinations of flags.
         // Since multiple threads can add to the cache, a few more values might be added.
         private const int NameCacheSizeSoftLimit = 64;
+        private const int NameCacheMaxStringLength = 1024;
 
         public EnumConverter(EnumConverterOptions converterOptions, YamlNamingPolicy? namingPolicy, YamlSerializerOptions options)
         {
@@ -263,7 +264,7 @@ namespace System.Text.Yaml.Serialization.Converters
             }
         }
 
-        private unsafe bool TryParseEnumFromString(ref Utf8YamlReader reader, out T result)
+        private bool TryParseEnumFromString(ref Utf8YamlReader reader, out T result)
         {
             Debug.Assert(reader.TokenType is YamlTokenType.String or YamlTokenType.PropertyName);
 
@@ -318,7 +319,7 @@ namespace System.Text.Yaml.Serialization.Converters
                 success = TryParseNamedEnum(source, out result);
             }
 
-            if (success && _nameCacheForReading.Count < NameCacheSizeSoftLimit)
+            if (success && source.Length <= NameCacheMaxStringLength && _nameCacheForReading.Count < NameCacheSizeSoftLimit)
             {
                 lookup.TryAdd(source, ConvertToUInt64(result));
             }
@@ -432,7 +433,7 @@ namespace System.Text.Yaml.Serialization.Converters
         /// <summary>
         /// Attempt to format the enum value as a comma-separated string of flag values, or returns false if not a valid flag combination.
         /// </summary>
-        private unsafe string FormatEnumAsString(ulong key, T value, YamlNamingPolicy? dictionaryKeyPolicy)
+        private string FormatEnumAsString(ulong key, T value, YamlNamingPolicy? dictionaryKeyPolicy)
         {
             Debug.Assert(IsDefinedValueOrCombinationOfValues(key), "must only be invoked against valid enum values.");
             Debug.Assert(

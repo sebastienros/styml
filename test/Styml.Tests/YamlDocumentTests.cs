@@ -3556,6 +3556,16 @@ namespace System.Text.Yaml.Tests
             AssertDuplicateProperty(yaml, isValidYaml: true);
         }
 
+        [Fact]
+        public static void ParseYamlDocumentLargeObjectFollowedByEscapedProperty()
+        {
+            const int PropertyCount = 10_001;
+            string yaml = $"[{CreatePayload(PropertyCount, 0, "notduplicate")},{{\"\\u0061\":1}}]";
+
+            using YamlDocument document = YamlDocument.Parse(yaml, s_noDuplicateParamsOptions);
+            Assert.Equal(2, document.RootElement.GetArrayLength());
+        }
+
         private static string CreatePayload(int count, int insertPosition, string insertProperty)
         {
             StringBuilder builder = new();

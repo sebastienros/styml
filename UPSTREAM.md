@@ -6,8 +6,8 @@ Styml is derived from `System.Text.Json` in [dotnet/runtime](https://github.com/
 |---|---|
 | Repository | https://github.com/dotnet/runtime |
 | Ref | `main` |
-| Commit | `6d574553e558082e62acb45eec182efb57f44762` |
-| Synced | 2026-12-08 |
+| Commit | `376a9500edbe02324c3cf9c60a18d6421738e633` |
+| Synced | 2026-12-23 |
 | Record | `eng/upstream/baseline.json` (machine-readable: ref, commit, sync date, followed line, imported paths); `eng/upstream/check` fails if this table or the Syncs section disagrees with it |
 | License | MIT, © .NET Foundation and Contributors; Styml's own code MIT, © Sébastien Ros (see `LICENSE`, `THIRD-PARTY-NOTICES.txt`) |
 
@@ -18,6 +18,7 @@ brings the changes in. The procedure is in [docs/upstream-sync.md](docs/upstream
 
 - 2026-11-17 · `v11.0.0` · `deae2e32bf0e018e09d64597b7c59b62b73bb3ce` · import (eng/import, then eng/rename passes A and B)
 - 2026-12-08 · `main` · `6d574553e558082e62acb45eec182efb57f44762` · sync from `v11.0.0`: 80 files merged, 1 added, 7 deleted, 14 resolved by hand
+- 2026-12-23 · `main` · `376a9500edbe02324c3cf9c60a18d6421738e633` · sync from `main`: 79 files merged, 0 added, 0 deleted, 12 resolved by hand
 
 ## How the import is produced
 

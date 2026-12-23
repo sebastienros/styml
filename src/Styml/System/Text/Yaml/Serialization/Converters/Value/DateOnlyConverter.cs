@@ -38,7 +38,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return ReadCore(ref reader);
         }
 
-        private static unsafe DateOnly ReadCore(ref Utf8YamlReader reader)
+        private static DateOnly ReadCore(ref Utf8YamlReader reader)
         {
             if (!YamlHelpers.IsInRangeInclusive(reader.ValueLength, FormatLength, MaxEscapedFormatLength))
             {
@@ -72,7 +72,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return value;
         }
 
-        public override unsafe void Write(Utf8YamlWriter writer, DateOnly value, YamlSerializerOptions options)
+        public override void Write(Utf8YamlWriter writer, DateOnly value, YamlSerializerOptions options)
         {
             Span<byte> buffer = stackalloc byte[FormatLength];
             bool formattedSuccessfully = value.TryFormat(buffer, out int charsWritten, "O", CultureInfo.InvariantCulture);
@@ -87,7 +87,7 @@ namespace System.Text.Yaml.Serialization.Converters
             writer.WriteStringValue(buffer);
         }
 
-        internal override unsafe void WriteAsPropertyNameCore(Utf8YamlWriter writer, DateOnly value, YamlSerializerOptions options, bool isWritingExtensionDataProperty)
+        internal override void WriteAsPropertyNameCore(Utf8YamlWriter writer, DateOnly value, YamlSerializerOptions options, bool isWritingExtensionDataProperty)
         {
             Span<byte> buffer = stackalloc byte[FormatLength];
             bool formattedSuccessfully = value.TryFormat(buffer, out int charsWritten, "O", CultureInfo.InvariantCulture);

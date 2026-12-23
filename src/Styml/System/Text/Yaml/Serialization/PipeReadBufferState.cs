@@ -73,18 +73,16 @@ namespace System.Text.Yaml.Serialization
 
         public void Read(PipeReader utf8Yaml) => throw new NotImplementedException();
 
-        public void GetReader(YamlReaderState yamlReaderState, out Utf8YamlReader reader)
+        public Utf8YamlReader GetReader(YamlReaderState yamlReaderState)
         {
             if (_sequence.IsSingleSegment)
             {
-                reader = new Utf8YamlReader(
+                return new Utf8YamlReader(
                     _sequence.FirstSpan,
                     IsFinalBlock, yamlReaderState);
             }
-            else
-            {
-                reader = new Utf8YamlReader(_sequence, IsFinalBlock, yamlReaderState);
-            }
+
+            return new Utf8YamlReader(_sequence, IsFinalBlock, yamlReaderState);
         }
 
         private void ProcessReadBytes()

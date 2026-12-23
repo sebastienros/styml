@@ -158,7 +158,7 @@ namespace System.Text.Yaml
             return CopyValue(destination);
         }
 
-        internal readonly unsafe int CopyValue(Span<char> destination)
+        internal readonly int CopyValue(Span<char> destination)
         {
             // M7c: a YAML scalar of any resolved type (true, a number) can be read as its text (D2).
             Debug.Assert(_tokenType is YamlTokenType.String or YamlTokenType.PropertyName or YamlTokenType.Number || IsYamlScalarText);
@@ -215,7 +215,7 @@ namespace System.Text.Yaml
             return charsWritten;
         }
 
-        private readonly unsafe bool TryCopyEscapedString(Span<byte> destination, out int bytesWritten)
+        private readonly bool TryCopyEscapedString(Span<byte> destination, out int bytesWritten)
         {
             Debug.Assert(_tokenType is YamlTokenType.String or YamlTokenType.PropertyName);
             Debug.Assert(ValueIsEscaped);
@@ -1353,7 +1353,7 @@ namespace System.Text.Yaml
             return TryGetDateTimeCore(out value) || TryGetDateTimeLenient(out value);
         }
 
-        internal unsafe bool TryGetDateTimeCore(out DateTime value)
+        internal bool TryGetDateTimeCore(out DateTime value)
         {
             scoped ReadOnlySpan<byte> span;
 
@@ -1405,7 +1405,7 @@ namespace System.Text.Yaml
             return TryGetDateTimeOffsetCore(out value) || TryGetDateTimeOffsetLenient(out value);
         }
 
-        internal unsafe bool TryGetDateTimeOffsetCore(out DateTimeOffset value)
+        internal bool TryGetDateTimeOffsetCore(out DateTimeOffset value)
         {
             scoped ReadOnlySpan<byte> span;
 
@@ -1458,7 +1458,7 @@ namespace System.Text.Yaml
             return TryGetGuidCore(out value) || TryGetGuidLenient(out value);
         }
 
-        internal unsafe bool TryGetGuidCore(out Guid value)
+        internal bool TryGetGuidCore(out Guid value)
         {
             scoped ReadOnlySpan<byte> span;
 

@@ -40,7 +40,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return ReadCore(ref reader);
         }
 
-        private static unsafe TimeOnly ReadCore(ref Utf8YamlReader reader)
+        private static TimeOnly ReadCore(ref Utf8YamlReader reader)
         {
             Debug.Assert(reader.TokenType is YamlTokenType.String or YamlTokenType.PropertyName || reader.IsYamlScalarText); // M7c: a plain 1234 or true is read as its text (D2)
 
@@ -86,7 +86,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return TimeOnly.FromTimeSpan(timespan);
         }
 
-        public override unsafe void Write(Utf8YamlWriter writer, TimeOnly value, YamlSerializerOptions options)
+        public override void Write(Utf8YamlWriter writer, TimeOnly value, YamlSerializerOptions options)
         {
             Span<byte> output = stackalloc byte[MaximumTimeOnlyFormatLength];
 
@@ -97,7 +97,7 @@ namespace System.Text.Yaml.Serialization.Converters
             writer.WriteStringValue(output.Slice(0, bytesWritten));
         }
 
-        internal override unsafe void WriteAsPropertyNameCore(Utf8YamlWriter writer, TimeOnly value, YamlSerializerOptions options, bool isWritingExtensionDataProperty)
+        internal override void WriteAsPropertyNameCore(Utf8YamlWriter writer, TimeOnly value, YamlSerializerOptions options, bool isWritingExtensionDataProperty)
         {
             Span<byte> output = stackalloc byte[MaximumTimeOnlyFormatLength];
 

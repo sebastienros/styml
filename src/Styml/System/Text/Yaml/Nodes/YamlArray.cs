@@ -295,7 +295,7 @@ namespace System.Text.Yaml.Nodes
             List[index] = value;
         }
 
-        internal override unsafe void GetPath(ref ValueStringBuilder path, YamlNode? child)
+        internal override void GetPath(ref ValueStringBuilder path, YamlNode? child)
         {
             Parent?.GetPath(ref path, this);
 

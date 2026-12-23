@@ -113,7 +113,7 @@ namespace System.Text.Yaml
             BytesPending += bytesWritten;
         }
 
-        internal unsafe void WriteNumberValueAsString(ulong value)
+        internal void WriteNumberValueAsString(ulong value)
         {
             Span<byte> utf8Number = stackalloc byte[YamlConstants.MaximumFormatUInt64Length];
             bool result = Utf8Formatter.TryFormat(value, utf8Number, out int bytesWritten);

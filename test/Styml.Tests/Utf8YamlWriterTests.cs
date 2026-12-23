@@ -3562,7 +3562,7 @@ namespace System.Text.Yaml.Tests
             }
         }
 
-        [ConditionalTheory(typeof(Environment), nameof(Environment.Is64BitProcess))]
+        [ConditionalTheory(typeof(PlatformDetection), nameof(PlatformDetection.Is64BitProcess), nameof(PlatformDetection.IsNotBrowserOnCI))]
         [OuterLoop]
         [MemberData(nameof(YamlOptions_TestData))]
         public void WritingTooLargeBase64Bytes(YamlWriterOptions options)
@@ -5070,7 +5070,6 @@ namespace System.Text.Yaml.Tests
 
         [Theory]
         [MemberData(nameof(YamlOptions_TestData))]
-        [OuterLoop("Too slow", typeof(PlatformDetection), nameof(PlatformDetection.IsMonoRuntime))]
         [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsWasm), nameof(PlatformDetection.IsCoreCLR))]
         [Trait("category", "jsonoutput")]
         public void EscapeCharacters(YamlWriterOptions options)
@@ -5980,7 +5979,6 @@ namespace System.Text.Yaml.Tests
         [Theory]
         [SkipOnTargetFramework(TargetFrameworkMonikers.NetFramework)]
         [MemberData(nameof(WriteValue_TestData))]
-        [OuterLoop("Too slow", typeof(PlatformDetection), nameof(PlatformDetection.IsMonoRuntime))]
         [ActiveIssue("https://github.com/dotnet/runtime/issues/129973", typeof(PlatformDetection), nameof(PlatformDetection.IsWasm), nameof(PlatformDetection.IsCoreCLR))]
         [Trait("category", "jsonoutput")]
         public void WriteNumbers(YamlWriterOptions options, string keyString)
@@ -7093,7 +7091,7 @@ namespace System.Text.Yaml.Tests
             }
         }
 
-        [ConditionalTheory(typeof(Environment), nameof(Environment.Is64BitProcess))]
+        [ConditionalTheory(typeof(PlatformDetection), nameof(PlatformDetection.Is64BitProcess), nameof(PlatformDetection.IsNotBrowserOnCI))]
         [OuterLoop]
         [MemberData(nameof(YamlOptions_TestData))]
         public void WriteTooLargeArguments(YamlWriterOptions options)

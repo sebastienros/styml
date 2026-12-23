@@ -832,7 +832,6 @@ namespace System.Text.Yaml.Serialization.Tests
         }
 
         [Fact]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/128765", typeof(PlatformDetection), nameof(PlatformDetection.IsAppleMobile), nameof(PlatformDetection.IsMonoRuntime))]
         public void MetadataServices_NullPolymorphismOptions_DoesNotActivateAttributeClassifier()
         {
             YamlTypeInfo<AttrClassifiedAnimal> typeInfo = YamlMetadataServices.CreateObjectInfo(

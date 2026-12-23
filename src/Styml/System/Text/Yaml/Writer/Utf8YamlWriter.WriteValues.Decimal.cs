@@ -98,7 +98,7 @@ namespace System.Text.Yaml
             BytesPending += bytesWritten;
         }
 
-        internal unsafe void WriteNumberValueAsString(decimal value)
+        internal void WriteNumberValueAsString(decimal value)
         {
             Span<byte> utf8Number = stackalloc byte[YamlConstants.MaximumFormatDecimalLength];
             bool result = Utf8Formatter.TryFormat(value, utf8Number, out int bytesWritten);

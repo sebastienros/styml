@@ -236,7 +236,7 @@ namespace System.Text.Yaml.Nodes
         ///   Gets the YAML path.
         /// </summary>
         /// <returns>The JSON Path value.</returns>
-        public unsafe string GetPath()
+        public string GetPath()
         {
             if (Parent is null)
             {

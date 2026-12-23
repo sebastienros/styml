@@ -219,7 +219,7 @@ namespace System.Text.Yaml
             }
         }
 
-        private unsafe void WriteNumberEscapeProperty(ReadOnlySpan<char> propertyName, ulong value, int firstEscapeIndexProp)
+        private void WriteNumberEscapeProperty(ReadOnlySpan<char> propertyName, ulong value, int firstEscapeIndexProp)
         {
             Debug.Assert(int.MaxValue / YamlConstants.MaxExpansionFactorWhileEscaping >= propertyName.Length);
             Debug.Assert(firstEscapeIndexProp >= 0 && firstEscapeIndexProp < propertyName.Length);
@@ -242,7 +242,7 @@ namespace System.Text.Yaml
             }
         }
 
-        private unsafe void WriteNumberEscapeProperty(ReadOnlySpan<byte> utf8PropertyName, ulong value, int firstEscapeIndexProp)
+        private void WriteNumberEscapeProperty(ReadOnlySpan<byte> utf8PropertyName, ulong value, int firstEscapeIndexProp)
         {
             Debug.Assert(int.MaxValue / YamlConstants.MaxExpansionFactorWhileEscaping >= utf8PropertyName.Length);
             Debug.Assert(firstEscapeIndexProp >= 0 && firstEscapeIndexProp < utf8PropertyName.Length);
@@ -456,7 +456,7 @@ namespace System.Text.Yaml
         internal void WritePropertyName(uint value)
             => WritePropertyName((ulong)value);
 
-        internal unsafe void WritePropertyName(ulong value)
+        internal void WritePropertyName(ulong value)
         {
             Span<byte> utf8PropertyName = stackalloc byte[YamlConstants.MaximumFormatUInt64Length];
 
