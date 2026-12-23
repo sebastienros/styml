@@ -430,7 +430,7 @@ M7c changed the inherited wording by a script, `eng/text/json-wording.py`, not b
   (`STYML_TEST_WRITER=json` is leg YJ) in a module initializer and checks it, and checks that the reader reads YAML.
   Until M7a it also set the D1 reader switch (`STYML_TEST_GRAMMAR`, leg J), deleted with the JSON grammar.
 - `test/Styml.Parity.Tests` (net11.0, net10.0): the rows of `docs/feature-parity.md` asserted for YamlDotNet
-  18.1.0, SharpYaml 3.17.0 and Styml (both packages pinned in `Directory.Packages.props`).
+  18.1.2, SharpYaml 3.17.0 and Styml (both packages pinned in `Directory.Packages.props`).
 - `test/Styml.Yaml.Tests`: the M3 tests (yaml-test-suite adapter and lists, JSON equivalence against the real
   `System.Text.Json`, chunking, typed reads, serializer, positions, behaviour, public API). `System.Text.Json`
   11.0.0, the JSON oracle, is the in-box assembly on net11.0 and the package on net10.0 and net481.
