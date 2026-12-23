@@ -207,7 +207,7 @@ namespace System.Text.Yaml
             SetFlagToAddListSeparatorBeforeNextItem();
         }
 
-        private unsafe void TranscodeAndWriteRawValue(ReadOnlySpan<char> yaml, bool skipInputValidation)
+        private void TranscodeAndWriteRawValue(ReadOnlySpan<char> yaml, bool skipInputValidation)
         {
             if (yaml.Length > YamlConstants.MaxUtf16RawValueLength)
             {

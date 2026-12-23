@@ -326,7 +326,6 @@ namespace System.Text.Yaml.Serialization.Tests
         }
 
         [Fact, OuterLoop]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/42677", platforms: TestPlatforms.Windows, runtimes: TestRuntimes.Mono)]
         public static void InvalidYamlForTypeShouldFail()
         {
             foreach (object[] args in DataForInvalidYamlForTypeTests()) // ~140K tests, too many for theory to handle well with our infrastructure

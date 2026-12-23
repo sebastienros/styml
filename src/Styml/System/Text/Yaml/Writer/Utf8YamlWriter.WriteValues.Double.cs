@@ -146,7 +146,7 @@ namespace System.Text.Yaml
 #endif
         }
 
-        internal unsafe void WriteNumberValueAsString(double value)
+        internal void WriteNumberValueAsString(double value)
         {
             Span<byte> utf8Number = stackalloc byte[YamlConstants.MaximumFormatDoubleLength];
             bool result = TryFormatDouble(value, utf8Number, out int bytesWritten);

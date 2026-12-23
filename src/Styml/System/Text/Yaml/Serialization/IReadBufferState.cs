@@ -24,9 +24,6 @@ namespace System.Text.Yaml.Serialization
 
         public abstract void Advance(long bytesConsumed);
 
-        // This would normally be implemented as returning a Utf8YamlReader, but this pattern hits a limitation
-        // in mono aot that is not trivial to fix. For now use the alternative pattern of returning via an out
-        // argument. Tracking issue: https://github.com/dotnet/runtime/issues/118697
-        public abstract void GetReader(YamlReaderState yamlReaderState, out Utf8YamlReader reader);
+        public abstract Utf8YamlReader GetReader(YamlReaderState yamlReaderState);
     }
 }

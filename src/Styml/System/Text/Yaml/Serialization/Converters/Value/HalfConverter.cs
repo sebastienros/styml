@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Buffers;
@@ -80,7 +80,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return false;
         }
 
-        private static unsafe Half ReadCore(ref Utf8YamlReader reader)
+        private static Half ReadCore(ref Utf8YamlReader reader)
         {
             Half result;
 
@@ -109,7 +109,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return result;
         }
 
-        private static unsafe void WriteCore(Utf8YamlWriter writer, Half value)
+        private static void WriteCore(Utf8YamlWriter writer, Half value)
         {
             if (writer.IsBlockStyle && !Half.IsFinite(value))
             {
@@ -130,7 +130,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return ReadCore(ref reader);
         }
 
-        internal override unsafe void WriteAsPropertyNameCore(Utf8YamlWriter writer, Half value, YamlSerializerOptions options, bool isWritingExtensionDataProperty)
+        internal override void WriteAsPropertyNameCore(Utf8YamlWriter writer, Half value, YamlSerializerOptions options, bool isWritingExtensionDataProperty)
         {
             Span<byte> buffer = stackalloc byte[MaxFormatLength];
             Format(buffer, value, out int written);
@@ -182,7 +182,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return ReadCore(ref reader);
         }
 
-        internal override unsafe void WriteNumberWithCustomHandling(Utf8YamlWriter writer, Half value, YamlNumberHandling handling)
+        internal override void WriteNumberWithCustomHandling(Utf8YamlWriter writer, Half value, YamlNumberHandling handling)
         {
             if ((YamlNumberHandling.WriteAsString & handling) != 0)
             {
@@ -211,7 +211,7 @@ namespace System.Text.Yaml.Serialization.Converters
         internal override YamlValueType GetSupportedYamlValueTypes(YamlNumberHandling numberHandling) =>
             GetSupportedYamlValueTypesForNumericType(numberHandling);
 
-        private static unsafe bool TryGetFloatingPointConstant(ref Utf8YamlReader reader, out Half value)
+        private static bool TryGetFloatingPointConstant(ref Utf8YamlReader reader, out Half value)
         {
             scoped Span<byte> buffer;
 

@@ -378,7 +378,7 @@ namespace System.Text.Yaml
             return ReadFromSpanAsObject(yaml, yamlTypeInfo);
         }
 
-        private static unsafe TValue? ReadFromSpan<TValue>(ReadOnlySpan<char> yaml, YamlTypeInfo<TValue> yamlTypeInfo)
+        private static TValue? ReadFromSpan<TValue>(ReadOnlySpan<char> yaml, YamlTypeInfo<TValue> yamlTypeInfo)
         {
             Debug.Assert(yamlTypeInfo.IsConfigured);
             byte[]? tempArray = null;
@@ -409,7 +409,7 @@ namespace System.Text.Yaml
             }
         }
 
-        private static unsafe object? ReadFromSpanAsObject(ReadOnlySpan<char> yaml, YamlTypeInfo yamlTypeInfo)
+        private static object? ReadFromSpanAsObject(ReadOnlySpan<char> yaml, YamlTypeInfo yamlTypeInfo)
         {
             Debug.Assert(yamlTypeInfo.IsConfigured);
             byte[]? tempArray = null;

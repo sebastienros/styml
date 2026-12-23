@@ -376,7 +376,7 @@ namespace System.Text.Yaml
             throw new YamlException(SR.Format(SR.DuplicatePropertiesNotAllowed_NameSpan, Truncate(name)));
         }
 
-        private static unsafe string Truncate(ReadOnlySpan<char> str)
+        private static string Truncate(ReadOnlySpan<char> str)
         {
             const int MaxLength = 15;
 

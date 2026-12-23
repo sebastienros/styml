@@ -80,7 +80,7 @@ namespace System.Text.Yaml
             return TranscodeAndEncode(value, encoder);
         }
 
-        private static unsafe YamlEncodedText TranscodeAndEncode(ReadOnlySpan<char> value, JavaScriptEncoder? encoder)
+        private static YamlEncodedText TranscodeAndEncode(ReadOnlySpan<char> value, JavaScriptEncoder? encoder)
         {
             YamlWriterHelper.ValidateValue(value);
 

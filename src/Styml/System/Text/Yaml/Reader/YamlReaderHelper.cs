@@ -162,7 +162,7 @@ namespace System.Text.Yaml
             return false;
         }
 
-        public static unsafe bool TryGetEscapedDateTime(ReadOnlySpan<byte> source, out DateTime value)
+        public static bool TryGetEscapedDateTime(ReadOnlySpan<byte> source, out DateTime value)
         {
             Debug.Assert(source.Length <= YamlConstants.MaximumEscapedDateTimeOffsetParseLength);
             Span<byte> sourceUnescaped = stackalloc byte[YamlConstants.MaximumEscapedDateTimeOffsetParseLength];
@@ -210,7 +210,7 @@ namespace System.Text.Yaml
             return false;
         }
 
-        public static unsafe bool TryGetEscapedDateTimeOffset(ReadOnlySpan<byte> source, out DateTimeOffset value)
+        public static bool TryGetEscapedDateTimeOffset(ReadOnlySpan<byte> source, out DateTimeOffset value)
         {
             Debug.Assert(source.Length <= YamlConstants.MaximumEscapedDateTimeOffsetParseLength);
             Span<byte> sourceUnescaped = stackalloc byte[YamlConstants.MaximumEscapedDateTimeOffsetParseLength];
@@ -259,7 +259,7 @@ namespace System.Text.Yaml
             return false;
         }
 
-        public static unsafe bool TryGetEscapedGuid(ReadOnlySpan<byte> source, out Guid value)
+        public static bool TryGetEscapedGuid(ReadOnlySpan<byte> source, out Guid value)
         {
             Debug.Assert(source.Length <= YamlConstants.MaximumEscapedGuidLength);
 

@@ -8,7 +8,7 @@ namespace System.Text.Yaml
 {
     public sealed partial class YamlDocument
     {
-        internal unsafe bool TryGetNamedPropertyValue(int index, ReadOnlySpan<char> propertyName, out YamlElement value)
+        internal bool TryGetNamedPropertyValue(int index, ReadOnlySpan<char> propertyName, out YamlElement value)
         {
             CheckNotDisposed();
 
@@ -144,7 +144,7 @@ namespace System.Text.Yaml
                 out value);
         }
 
-        private unsafe bool TryGetNamedPropertyValue(
+        private bool TryGetNamedPropertyValue(
             int startIndex,
             int endIndex,
             ReadOnlySpan<byte> propertyName,

@@ -40,7 +40,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return ReadCore(ref reader);
         }
 
-        private static unsafe TimeSpan ReadCore(ref Utf8YamlReader reader)
+        private static TimeSpan ReadCore(ref Utf8YamlReader reader)
         {
             Debug.Assert(reader.TokenType is YamlTokenType.String or YamlTokenType.PropertyName);
 
@@ -84,7 +84,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return tmpValue;
         }
 
-        public override unsafe void Write(Utf8YamlWriter writer, TimeSpan value, YamlSerializerOptions options)
+        public override void Write(Utf8YamlWriter writer, TimeSpan value, YamlSerializerOptions options)
         {
             Span<byte> output = stackalloc byte[MaximumTimeSpanFormatLength];
 
@@ -95,7 +95,7 @@ namespace System.Text.Yaml.Serialization.Converters
             writer.WriteStringValue(output.Slice(0, bytesWritten));
         }
 
-        internal override unsafe void WriteAsPropertyNameCore(Utf8YamlWriter writer, TimeSpan value, YamlSerializerOptions options, bool isWritingExtensionDataProperty)
+        internal override void WriteAsPropertyNameCore(Utf8YamlWriter writer, TimeSpan value, YamlSerializerOptions options, bool isWritingExtensionDataProperty)
         {
             Span<byte> output = stackalloc byte[MaximumTimeSpanFormatLength];
 

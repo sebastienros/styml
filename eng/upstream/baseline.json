@@ -7,8 +7,8 @@
     "comment": "The upstream line the sync follows. 'main' (the default) takes 'ref', a branch; 'servicing' and 'major' take 'tags', a regular expression on tag names whose highest matching version is the target. docs/upstream-sync.md describes the choice."
   },
   "ref": "main",
-  "commit": "6d574553e558082e62acb45eec182efb57f44762",
-  "synced": "2026-12-08",
+  "commit": "376a9500edbe02324c3cf9c60a18d6421738e633",
+  "synced": "2026-12-23",
   "manifest": "eng/import/manifest.txt",
   "exclude": "eng/import/exclude.txt",
   "tree": "eng/upstream/baseline-tree.txt",

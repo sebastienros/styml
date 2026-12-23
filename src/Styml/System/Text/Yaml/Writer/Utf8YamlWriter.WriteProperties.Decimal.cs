@@ -137,7 +137,7 @@ namespace System.Text.Yaml
             }
         }
 
-        private unsafe void WriteNumberEscapeProperty(ReadOnlySpan<char> propertyName, decimal value, int firstEscapeIndexProp)
+        private void WriteNumberEscapeProperty(ReadOnlySpan<char> propertyName, decimal value, int firstEscapeIndexProp)
         {
             Debug.Assert(int.MaxValue / YamlConstants.MaxExpansionFactorWhileEscaping >= propertyName.Length);
             Debug.Assert(firstEscapeIndexProp >= 0 && firstEscapeIndexProp < propertyName.Length);
@@ -160,7 +160,7 @@ namespace System.Text.Yaml
             }
         }
 
-        private unsafe void WriteNumberEscapeProperty(ReadOnlySpan<byte> utf8PropertyName, decimal value, int firstEscapeIndexProp)
+        private void WriteNumberEscapeProperty(ReadOnlySpan<byte> utf8PropertyName, decimal value, int firstEscapeIndexProp)
         {
             Debug.Assert(int.MaxValue / YamlConstants.MaxExpansionFactorWhileEscaping >= utf8PropertyName.Length);
             Debug.Assert(firstEscapeIndexProp >= 0 && firstEscapeIndexProp < utf8PropertyName.Length);
@@ -371,7 +371,7 @@ namespace System.Text.Yaml
             BytesPending += bytesWritten;
         }
 
-        internal unsafe void WritePropertyName(decimal value)
+        internal void WritePropertyName(decimal value)
         {
             Span<byte> utf8PropertyName = stackalloc byte[YamlConstants.MaximumFormatDecimalLength];
             bool result = Utf8Formatter.TryFormat(value, utf8PropertyName, out int bytesWritten);

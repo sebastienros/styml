@@ -1988,3 +1988,11 @@ New upstream tests tagged `jsonoutput` (run in leg `YJ`; assert exact JSON seria
 | `Styml.Tests/Serialization/Stream.ReadTests.cs` | `ReadNullableStructWithNullMember` | Tests | `jsonoutput` |
 | `Styml.Tests/Serialization/Pipe.ReadTests.cs` | `ReadNullableStructWithNullMember_MultiSegment` | Tests | `jsonoutput` |
 | `Styml.Tests/Serialization/Pipe.ReadTests.cs` | `ReadNullableStructWithNullMember_PartialBuffers` | Tests | `jsonoutput` |
+
+## Sync to `main` (`376a9500edbe`, 2026-12-23)
+
+Updated upstream test tagged `jsonoutput` (runs in leg `YJ`; now asserts exact JSON serialized output text):
+
+| File | Method | Projects | Note |
+|---|---|---|---|
+| `Styml.Tests/Serialization/MetadataTests/DefaultYamlTypeInfoResolverTests.YamlPropertyInfo.cs` | `ClassWithSetterOnlyCollectionProperty_SupportedWhenSetManually` | Tests | `jsonoutput` |

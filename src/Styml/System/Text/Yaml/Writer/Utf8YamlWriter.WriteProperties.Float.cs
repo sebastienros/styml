@@ -141,7 +141,7 @@ namespace System.Text.Yaml
             }
         }
 
-        private unsafe void WriteNumberEscapeProperty(ReadOnlySpan<char> propertyName, float value, int firstEscapeIndexProp)
+        private void WriteNumberEscapeProperty(ReadOnlySpan<char> propertyName, float value, int firstEscapeIndexProp)
         {
             Debug.Assert(int.MaxValue / YamlConstants.MaxExpansionFactorWhileEscaping >= propertyName.Length);
             Debug.Assert(firstEscapeIndexProp >= 0 && firstEscapeIndexProp < propertyName.Length);
@@ -164,7 +164,7 @@ namespace System.Text.Yaml
             }
         }
 
-        private unsafe void WriteNumberEscapeProperty(ReadOnlySpan<byte> utf8PropertyName, float value, int firstEscapeIndexProp)
+        private void WriteNumberEscapeProperty(ReadOnlySpan<byte> utf8PropertyName, float value, int firstEscapeIndexProp)
         {
             Debug.Assert(int.MaxValue / YamlConstants.MaxExpansionFactorWhileEscaping >= utf8PropertyName.Length);
             Debug.Assert(firstEscapeIndexProp >= 0 && firstEscapeIndexProp < utf8PropertyName.Length);
@@ -375,7 +375,7 @@ namespace System.Text.Yaml
             BytesPending += bytesWritten;
         }
 
-        internal unsafe void WritePropertyName(float value)
+        internal void WritePropertyName(float value)
         {
             if (_style == WriterStyleBlock && !float.IsFinite(value))
             {

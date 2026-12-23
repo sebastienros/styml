@@ -29,7 +29,6 @@ namespace System.Text.Yaml.Schema.Tests
 
         [Theory]
         [MemberData(nameof(GetTestDataWithoutJsonComments))]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/103694", TestRuntimes.Mono)]
         public void TestTypes_GeneratesExpectedYamlSchema(ITestData testData)
         {
             YamlSerializerOptions options = testData.SerializerOptions is { } opts

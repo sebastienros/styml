@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Collections.Concurrent;
@@ -1513,15 +1513,16 @@ namespace System.Text.Yaml.Serialization.Tests
 
         [Theory]
         [MemberData(nameof(ClassWithSetterOnlyCollectionProperty_SupportedWhenSetManually_MemberData))]
+        [Trait("category", "jsonoutput")]
         public static void ClassWithSetterOnlyCollectionProperty_SupportedWhenSetManually<T>(T value, string yaml)
         {
             _ = value; // parameter not used
 
             string fullYaml = $@"{{""Value"":{yaml}}}";
 
-            // sanity check: deserialization is not supported using the default contract
+            // The default contract deserializes setter-only collection properties.
             ClassWithSetterOnlyProperty<T> result = YamlSerializer.Deserialize<ClassWithSetterOnlyProperty<T>>(fullYaml);
-            Assert.Null(result.GetValue());
+            Assert.Equal(yaml, YamlSerializer.Serialize(result.GetValue()));
 
             var options = new YamlSerializerOptions
             {

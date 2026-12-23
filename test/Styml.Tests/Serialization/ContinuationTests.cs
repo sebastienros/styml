@@ -116,7 +116,6 @@ namespace System.Text.Yaml.Serialization.Tests
 
         [Theory]
         [MemberData(nameof(TestData), /* enumeratePayloadTweaks: */ false)]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/42677", platforms: TestPlatforms.Windows, runtimes: TestRuntimes.Mono)]
         [Trait("category", "jsonoutput")]
         public static async Task ShouldWorkAtAnyPosition_Stream(
             string yaml,
@@ -142,7 +141,6 @@ namespace System.Text.Yaml.Serialization.Tests
 
         [Theory]
         [MemberData(nameof(TestData), /* enumeratePayloadTweaks: */ false)]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/42677", platforms: TestPlatforms.Windows, runtimes: TestRuntimes.Mono)]
         [SkipOnCoreClr("https://github.com/dotnet/runtime/issues/45464", ~RuntimeConfiguration.Release)]
         [Trait("category", "jsonoutput")]
         public static void ShouldWorkAtAnyPosition_Sequence(

@@ -542,7 +542,6 @@ namespace System.Text.Yaml.Serialization.Tests
         }
 
         [Fact, OuterLoop]
-        [ActiveIssue("https://github.com/dotnet/runtime/issues/42677", platforms: TestPlatforms.Windows, runtimes: TestRuntimes.Mono)]
         public static void VeryLargeAmountOfEnumDictionaryKeysToSerialize()
         {
             // Ensure we don't throw OutOfMemoryException.

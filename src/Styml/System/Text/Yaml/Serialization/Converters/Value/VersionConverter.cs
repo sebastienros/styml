@@ -39,7 +39,7 @@ namespace System.Text.Yaml.Serialization.Converters
             }
         }
 
-        private static unsafe Version ReadCore(ref Utf8YamlReader reader)
+        private static Version ReadCore(ref Utf8YamlReader reader)
         {
             Debug.Assert(reader.TokenType is YamlTokenType.String or YamlTokenType.PropertyName || reader.IsYamlScalarText); // M7c: a plain 1234 or true is read as its text (D2)
 
@@ -106,7 +106,7 @@ namespace System.Text.Yaml.Serialization.Converters
         }
 #endif
 
-        public override unsafe void Write(Utf8YamlWriter writer, Version? value, YamlSerializerOptions options)
+        public override void Write(Utf8YamlWriter writer, Version? value, YamlSerializerOptions options)
         {
             if (value is null)
             {
@@ -131,7 +131,7 @@ namespace System.Text.Yaml.Serialization.Converters
             return ReadCore(ref reader);
         }
 
-        internal override unsafe void WriteAsPropertyNameCore(Utf8YamlWriter writer, Version value, YamlSerializerOptions options, bool isWritingExtensionDataProperty)
+        internal override void WriteAsPropertyNameCore(Utf8YamlWriter writer, Version value, YamlSerializerOptions options, bool isWritingExtensionDataProperty)
         {
             ArgumentNullException.ThrowIfNull(value);
 

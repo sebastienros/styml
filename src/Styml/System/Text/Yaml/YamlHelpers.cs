@@ -194,7 +194,7 @@ namespace System.Text.Yaml
             return reader.TrySkipPartial(reader.CurrentDepth);
         }
 
-        public static unsafe bool TryLookupUtf8Key<TValue>(
+        public static bool TryLookupUtf8Key<TValue>(
             this Dictionary<string, TValue> dictionary,
             ReadOnlySpan<byte> utf8Key,
             [MaybeNullWhen(false)] out TValue result)

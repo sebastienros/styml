@@ -508,7 +508,7 @@ namespace System.Text.Yaml
         ///     if required. The look up text is matched as is, without any modifications to it.
         ///   </para>
         /// </remarks>
-        public readonly unsafe bool ValueTextEquals(ReadOnlySpan<char> text)
+        public readonly bool ValueTextEquals(ReadOnlySpan<char> text)
         {
             if (!IsTokenTypeStringOrYamlScalar)
             {

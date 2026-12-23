@@ -60,7 +60,7 @@ namespace System.Text.Yaml
             return escaped.AsSpan(0, written + 3).ToArray();
         }
 
-        public static unsafe byte[] EscapeValue(
+        public static byte[] EscapeValue(
             ReadOnlySpan<byte> utf8Value,
             int firstEscapeIndexVal,
             JavaScriptEncoder? encoder)
@@ -88,7 +88,7 @@ namespace System.Text.Yaml
             return escapedString;
         }
 
-        private static unsafe byte[] GetEscapedPropertyNameSection(
+        private static byte[] GetEscapedPropertyNameSection(
             ReadOnlySpan<byte> utf8Value,
             int firstEscapeIndexVal,
             JavaScriptEncoder? encoder)
