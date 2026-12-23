@@ -1,11 +1,12 @@
 <Project>
   <!-- Versions come from dotnet/runtime v11.0.0 (eng/Versions.props, eng/Version.Details.props) and, for xunit,
        from Microsoft.DotNet.Arcade.Sdk 11.0.0-beta.26465.108 tools/DefaultVersions.props. Each was confirmed by
-       an actual restore. -->
+       an actual restore, except the first three, which come from the 10.0 line of net10.0 rather than the tag's
+       11.0 (UPSTREAM.md, "Dependencies"). -->
   <ItemGroup Label="Library (netstandard2.0 only)">
-    <PackageVersion Include="System.Text.Encodings.Web" Version="11.0.0" />
-    <PackageVersion Include="System.IO.Pipelines" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" />
+    <PackageVersion Include="System.Text.Encodings.Web" Version="10.0.16" />
+    <PackageVersion Include="System.IO.Pipelines" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
     <PackageVersion Include="System.Buffers" Version="4.6.1" />
     <PackageVersion Include="System.Memory" Version="4.6.3" />
     <PackageVersion Include="System.Threading.Tasks.Extensions" Version="4.6.3" />

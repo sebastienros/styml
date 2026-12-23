@@ -525,16 +525,12 @@
     </AssemblyAttribute>
   </ItemGroup>
 
-  <!-- Upstream: "Application tfms (.NETCoreApp, .NETFramework) need to use the same or higher version of .NETStandard's
-       dependencies." Upstream ProjectReferences the live 11.0 System.Text.Encodings.Web / System.IO.Pipelines on every
-       TFM; on net11.0 they are in-box at that version, on net10.0 the 11.0 packages are needed so that netstandard2.0
-       libraries compiled against Styml load on a net10.0 application. -->
-  <ItemGroup Condition="'$(TargetFramework)' == '$(NetCoreAppPrevious)'">
-    <PackageReference Include="System.Text.Encodings.Web" />
-    <PackageReference Include="System.IO.Pipelines" />
-  </ItemGroup>
-
-  <!-- netstandard2.0 dependencies (upstream: ProjectReferences to the live-built libraries + PackageReferences). -->
+  <!-- netstandard2.0 dependencies (upstream: ProjectReferences to the live-built libraries + PackageReferences).
+       System.Text.Encodings.Web, System.IO.Pipelines and Microsoft.Bcl.AsyncInterfaces come from the 10.0 line of
+       net10.0, the lowest .NETCoreApp target, not upstream's live 11.0. "Application tfms need to use the same or
+       higher version of .NETStandard's dependencies": a netstandard2.0 library compiled against Styml references
+       System.Text.Encodings.Web and System.IO.Pipelines 10.0.0.0, which net10.0 has in the box, so the net10.0 build
+       references no package (UPSTREAM.md, "Dependencies"). -->
   <ItemGroup Condition="'$(TargetFrameworkIdentifier)' != '.NETCoreApp'">
     <PackageReference Include="System.Text.Encodings.Web" />
     <PackageReference Include="System.IO.Pipelines" />

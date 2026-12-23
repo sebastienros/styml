@@ -389,13 +389,14 @@ M7c changed the inherited wording by a script, `eng/text/json-wording.py`, not b
   `net11.0;net10.0;net481` (upstream tests: `net11.0;net481`). `net481` tests run the **netstandard2.0** library
   (upstream they bind to the `net462` asset).
 - **Dependencies**: netstandard2.0 uses packages instead of upstream's live-built ProjectReferences
-  (`System.Text.Encodings.Web`, `System.IO.Pipelines`, `Microsoft.Bcl.AsyncInterfaces` 11.0.0; `System.Buffers`,
-  `System.Memory`, `System.Threading.Tasks.Extensions`, `System.Runtime.CompilerServices.Unsafe` at the tag's
-  versions). **net10.0 also references `System.Text.Encodings.Web` and `System.IO.Pipelines` 11.0.0**, as
-  upstream does on every TFM ("Application tfms need to use the same or higher version of .NETStandard's
-  dependencies"): without it, a netstandard2.0 library compiled against Styml fails to load
-  `System.Text.Encodings.Web 11.0.0.0` on a net10.0 app (seen in `NETStandardContextTests`). `System.ValueTuple`
-  (upstream: .NET Framework asset only) is not needed.
+  (`System.Text.Encodings.Web`, `System.IO.Pipelines`, `Microsoft.Bcl.AsyncInterfaces` from the **10.0** line of
+  net10.0, the lowest .NETCoreApp target, at 10.0.16, not upstream's 11.0; `System.Buffers`, `System.Memory`,
+  `System.Threading.Tasks.Extensions`, `System.Runtime.CompilerServices.Unsafe` at the tag's versions).
+  "Application tfms need to use the same or higher version of .NETStandard's dependencies": a netstandard2.0 library
+  compiled against Styml references `System.Text.Encodings.Web` and `System.IO.Pipelines` 10.0.0.0, which net10.0
+  has in the box (`NETStandardContextTests`), so the net10.0 build references no package, and an application on it
+  does not carry 11.0 copies that replace the shared framework's. `System.ValueTuple` (upstream: .NET Framework asset
+  only) is not needed.
 - **Source generator**: one netstandard2.0 project, Roslyn 4.4 code path (`ROSLYN4_0_OR_GREATER;ROSLYN4_4_OR_GREATER`),
   compiled against `Microsoft.CodeAnalysis.CSharp.Workspaces` 4.4.0 (upstream's API floor for this variant; a
   newer reference would stop the generator loading in the 4.8-based generator unit tests and in older
@@ -421,7 +422,8 @@ M7c changed the inherited wording by a script, `eng/text/json-wording.py`, not b
 ## Infrastructure written for this repo
 
 - `global.json` (SDK 11.0.100, `latestFeature`), `Directory.Packages.props` (versions from the tag's `eng/Versions.props`,
-  `eng/Version.Details.props` and Arcade 11.0.0-beta.26465.108 `DefaultVersions.props`, all confirmed by restore).
+  `eng/Version.Details.props` and Arcade 11.0.0-beta.26465.108 `DefaultVersions.props`, all confirmed by restore,
+  except the library's netstandard2.0 dependencies from the 10.0 line, see "Dependencies").
 - `Directory.Build.props` / `.targets`: upstream build settings and the files runtime infrastructure injects
   (nullable attributes, span polyfills, internal `ObsoleteAttribute`, `SkipLocalsInit`, `SR`).
 - `test/TestShims/TestUtilities.csproj`: stand-in for upstream `TestUtilities` (separate assembly, as upstream):
