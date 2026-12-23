@@ -214,5 +214,69 @@ namespace System.Text.Yaml.Tests
             Assert.Equal(1, YamlSerializer.Deserialize<Dictionary<string, Dictionary<string, int>>>("b: &b {x: 1}\nc: {<<: *b}", tight)!["c"]["x"]);
             Assert.ThrowsAny<YamlException>(() => YamlSerializer.Deserialize<Dictionary<string, Dictionary<string, int>>>("b: &b {x: 1, y: 2}\nc: {<<: *b}\nd: {<<: *b}", tight));
         }
+
+        [Fact]
+        public void EmptyAndShadowedMergeDags_CompleteLinearly()
+        {
+            // Without memoizing GetMergedEntries, a shallow DAG with empty base anchors or own keys defined
+            // before '<<' would never add a merged entry and would perform O(2^N) recursive calls while keeping
+            // state.Expanded == 0.
+            var emptyDag = new StringBuilder("a0: &a0 {}\n");
+            var shadowedDag = new StringBuilder("a0: &a0 {x: 1}\n");
+            for (int i = 1; i <= 35; i++)
+            {
+                emptyDag.Append($"a{i}: &a{i} {{<<: [*a{i - 1}, *a{i - 1}]}}\n");
+                shadowedDag.Append($"a{i}: &a{i} {{x: 1, <<: [*a{i - 1}, *a{i - 1}]}}\n");
+            }
+
+            using (YamlDocument doc = YamlDocument.Parse(emptyDag.ToString(), s_domOn))
+            {
+                Assert.Equal(0, doc.RootElement.GetProperty("a35").GetPropertyCount());
+            }
+
+            using (YamlDocument doc = YamlDocument.Parse(shadowedDag.ToString(), s_domOn))
+            {
+                Assert.Equal(1, doc.RootElement.GetProperty("a35").GetProperty("x").GetInt32());
+            }
+
+            var deserialized = YamlSerializer.Deserialize<Dictionary<string, Dictionary<string, int>>>(shadowedDag.ToString(), s_on)!;
+            Assert.Equal(1, deserialized["a35"]["x"]);
+        }
+
+        [Fact]
+        public void EmptyAndShadowedMergeFanOut_RespectsMaxAliasExpansion()
+        {
+            // Even when sources are empty or all keys are shadowed, repeated merge-source iterations count
+            // against MaxAliasExpansion.
+            var tightDom = new YamlDocumentOptions { ResolveMergeKeys = true, MaxAliasExpansion = 10 };
+            var tightSer = new YamlSerializerOptions { ResolveMergeKeys = true, MaxAliasExpansion = 10 };
+
+            string emptyFanOut = "e: &e {}\ns: &s [" + string.Join(", ", Enumerable.Repeat("*e", 6)) + "]\n"
+                + "m1: {<<: *s}\nm2: {<<: *s}\n";
+            Assert.Contains("MaxAliasExpansion", Assert.Throws<YamlException>(() => YamlDocument.Parse(emptyFanOut, tightDom)).Message);
+            Assert.Contains("MaxAliasExpansion", Assert.ThrowsAny<YamlException>(() => YamlSerializer.Deserialize<Dictionary<string, object>>(emptyFanOut, tightSer)).Message);
+
+            string shadowedFanOut = "e: &e {x: 1}\ns: &s [" + string.Join(", ", Enumerable.Repeat("*e", 6)) + "]\n"
+                + "m1: {x: 2, <<: *s}\nm2: {x: 2, <<: *s}\n";
+            Assert.Contains("MaxAliasExpansion", Assert.Throws<YamlException>(() => YamlDocument.Parse(shadowedFanOut, tightDom)).Message);
+            Assert.Contains("MaxAliasExpansion", Assert.ThrowsAny<YamlException>(() => YamlSerializer.Deserialize<Dictionary<string, object>>(shadowedFanOut, tightSer)).Message);
+        }
+
+        [Fact]
+        public void MergeChainDeeperThanMaxDepth_StillThrowsWithMemoization()
+        {
+            var chain = new StringBuilder("a0: &a0 {x: 1}\n");
+            for (int i = 1; i <= 10; i++)
+            {
+                chain.Append($"a{i}: &a{i} {{<<: *a{i - 1}}}\n");
+            }
+
+            var shallow = new YamlDocumentOptions { ResolveMergeKeys = true, MaxDepth = 5 };
+            Assert.Contains("MaxDepth", Assert.Throws<YamlException>(() => YamlDocument.Parse(chain.ToString(), shallow)).Message);
+
+            var deepEnough = new YamlDocumentOptions { ResolveMergeKeys = true, MaxDepth = 16 };
+            using YamlDocument doc = YamlDocument.Parse(chain.ToString(), deepEnough);
+            Assert.Equal(1, doc.RootElement.GetProperty("a10").GetProperty("x").GetInt32());
+        }
     }
 }

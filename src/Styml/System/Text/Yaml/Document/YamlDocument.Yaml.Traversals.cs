@@ -133,6 +133,7 @@ namespace System.Text.Yaml
             internal bool SuppressAnchors; // M5b: a merged copy of an aliased mapping's entries writes no anchors
             internal YamlDuplicateKeyHandling MergeSourceHandling; // M5c: a key repeated inside one merge source
             internal bool NoComments; // a copy (an expanded alias, a merged entry) writes no comments of its source
+            internal Dictionary<int, MergedEntriesCache>? MergedEntries; // memoized merge sources in WriteMerged (YamlDocument.Merge.cs)
         }
 
         private void WriteYamlElementTo(int index, Utf8YamlWriter writer, bool comments = true)

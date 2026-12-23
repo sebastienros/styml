@@ -149,10 +149,34 @@ namespace System.Text.Yaml
             internal bool SuppressAnchors { get; }
         }
 
-        /// <summary>The entries of the mapping at <paramref name="index"/> after its merges, in the order they are written.</summary>
-        private List<MergeEntry> GetMergedEntries(int index, ref YamlWriteState state)
+        private readonly struct MergedEntriesCache
         {
+            internal MergedEntriesCache(List<MergeEntry> entries, int mergeDepth)
+            {
+                Entries = entries;
+                MergeDepth = mergeDepth;
+            }
+
+            internal List<MergeEntry> Entries { get; }
+
+            internal int MergeDepth { get; }
+        }
+
+        /// <summary>The entries of the mapping at <paramref name="index"/> after its merges, in the order they are written.</summary>
+        private List<MergeEntry> GetMergedEntries(int index, ref YamlWriteState state) =>
+            GetMergedEntries(index, ref state, out _);
+
+        private List<MergeEntry> GetMergedEntries(int index, ref YamlWriteState state, out int mergeDepth)
+        {
+            if (state.MergedEntries is not null && state.MergedEntries.TryGetValue(index, out MergedEntriesCache cached))
+            {
+                CheckTraversalDepth(state.Depth + 1 + cached.MergeDepth);
+                mergeDepth = cached.MergeDepth;
+                return cached.Entries;
+            }
+
             CheckTraversalDepth(++state.Depth);
+            int maxChildDepth = -1;
             var entries = new List<MergeEntry>();
             var positions = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = index + DbRow.Size; _parsedData.Get(i).TokenType != YamlTokenType.EndObject;)
@@ -166,7 +190,19 @@ namespace System.Text.Yaml
                         // or an own key had it). A repeat inside the source is the duplicate-key handling's to judge
                         //; across sources and against own keys it is merge order, never a duplicate.
                         var inSource = new Dictionary<string, int>(StringComparer.Ordinal);
-                        foreach (MergeEntry merged in GetMergedEntries(source, ref state))
+                        List<MergeEntry> sourceEntries = GetMergedEntries(source, ref state, out int sourceDepth);
+                        if (sourceDepth > maxChildDepth)
+                        {
+                            maxChildDepth = sourceDepth;
+                        }
+
+                        if (sourceEntries.Count == 0)
+                        {
+                            CountMergeWork(1, ref state.Expanded);
+                            continue;
+                        }
+
+                        foreach (MergeEntry merged in sourceEntries)
                         {
                             string name = MergeIndexKey(merged.KeyRow);
                             if (inSource.TryGetValue(name, out int placed))
@@ -181,6 +217,10 @@ namespace System.Text.Yaml
                                     CountMergeCopy(merged.ValueRow, ref state.Expanded);
                                     entries[placed] = new MergeEntry(merged.KeyRow, merged.ValueRow, copy: true, suppress || merged.SuppressAnchors);
                                 }
+                                else
+                                {
+                                    CountMergeWork(1, ref state.Expanded);
+                                }
 
                                 continue;
                             }
@@ -194,6 +234,7 @@ namespace System.Text.Yaml
                             }
                             else
                             {
+                                CountMergeWork(1, ref state.Expanded);
                                 inSource[name] = -1;
                             }
                         }
@@ -223,6 +264,8 @@ namespace System.Text.Yaml
             }
 
             state.Depth--;
+            mergeDepth = maxChildDepth + 1;
+            (state.MergedEntries ??= new Dictionary<int, MergedEntriesCache>())[index] = new MergedEntriesCache(entries, mergeDepth);
             return entries;
         }
 
@@ -285,10 +328,11 @@ namespace System.Text.Yaml
             return (index, alias);
         }
 
-        private void CountMergeCopy(int valueRow, ref int expanded)
+        private void CountMergeCopy(int valueRow, ref int expanded) =>
+            CountMergeWork(1 + SubtreeRows(valueRow), ref expanded);
+
+        private void CountMergeWork(int added, ref int expanded)
         {
-            // The entry's key and its value's nodes.
-            int added = 1 + SubtreeRows(valueRow);
             if (System.Threading.Interlocked.Add(ref expanded, added) > AliasExpansionLimit)
             {
                 ThrowHelper.ThrowYamlException_AliasExpansionLimit(AliasExpansionLimit);
