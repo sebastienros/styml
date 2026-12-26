@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="$(RepoRoot)src\Styml\Styml.csproj" />
+    <PackageReference Include="Meziantou.Framework.Yaml" />
     <PackageReference Include="YamlDotNet" />
     <PackageReference Include="VYaml" />
   </ItemGroup>

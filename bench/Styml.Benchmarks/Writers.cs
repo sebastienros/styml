@@ -14,6 +14,7 @@ using BenchmarkDotNet.Attributes;
 using Styml.Benchmarks.Model;
 using SJ = System.Text.Json.JsonSerializer;
 using SY = SharpYaml;
+using MFY = Meziantou.Framework.Yaml;
 using VY = VYaml.Serialization.YamlSerializer;
 using YD = YamlDotNet.Serialization;
 using YS = System.Text.Yaml.YamlSerializer;
@@ -172,14 +173,22 @@ namespace Styml.Benchmarks
 
         public static readonly SharpYamlWriteContext SharpYamlGenerated = SharpYamlWriteContext.Default;
 
+        public static readonly MFY.YamlSerializerOptions MeziantouOptions = new()
+        {
+            PropertyNamingPolicy = MFY.YamlNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = MFY.YamlIgnoreCondition.WhenWritingNull,
+        };
+
+        public static readonly MeziantouWriteContext MeziantouGenerated = MeziantouWriteContext.Default;
+
         public static readonly global::VYaml.Serialization.YamlSerializerOptions VYamlOptions = new()
         {
             DefaultIgnoreCondition = global::VYaml.Serialization.YamlIgnoreCondition.WhenWritingNull,
         };
 
         // -------------------------------------------------------------------------------------------------------------
-        // Serialization, by document family. Styml and System.Text.Json return UTF-8 bytes; YamlDotNet and SharpYaml
-        // return a string, their natural output; VYaml returns UTF-8 bytes.
+        // Serialization, by document family. Styml, Meziantou and System.Text.Json return UTF-8 bytes; YamlDotNet and
+        // SharpYaml return a string, their natural output; VYaml returns UTF-8 bytes.
 
         public static byte[] Styml(object graph, Family family, System.Text.Yaml.YamlSerializerOptions options) => family switch
         {
@@ -242,6 +251,24 @@ namespace Styml.Benchmarks
             Family.Workflow => SY.YamlSerializer.Serialize((Workflow)graph, SharpYamlGenerated),
             Family.OpenApi => SY.YamlSerializer.Serialize((OpenApiDocument)graph, SharpYamlGenerated),
             _ => SY.YamlSerializer.Serialize((List<Record>)graph, SharpYamlGenerated),
+        };
+
+        public static byte[] Meziantou(object graph, Family family) => family switch
+        {
+            Family.K8s => MFY.YamlSerializer.SerializeToUtf8Bytes((K8sList)graph, MeziantouOptions),
+            Family.Compose => MFY.YamlSerializer.SerializeToUtf8Bytes((ComposeFile)graph, MeziantouOptions),
+            Family.Workflow => MFY.YamlSerializer.SerializeToUtf8Bytes((Workflow)graph, MeziantouOptions),
+            Family.OpenApi => MFY.YamlSerializer.SerializeToUtf8Bytes((OpenApiDocument)graph, MeziantouOptions),
+            _ => MFY.YamlSerializer.SerializeToUtf8Bytes((List<Record>)graph, MeziantouOptions),
+        };
+
+        public static byte[] MeziantouGeneratedWrite(object graph, Family family) => family switch
+        {
+            Family.K8s => MFY.YamlSerializer.SerializeToUtf8Bytes((K8sList)graph, MeziantouGenerated.K8sList),
+            Family.Compose => MFY.YamlSerializer.SerializeToUtf8Bytes((ComposeFile)graph, MeziantouGenerated.ComposeFile),
+            Family.Workflow => MFY.YamlSerializer.SerializeToUtf8Bytes((Workflow)graph, MeziantouGenerated.Workflow),
+            Family.OpenApi => MFY.YamlSerializer.SerializeToUtf8Bytes((OpenApiDocument)graph, MeziantouGenerated.OpenApiDocument),
+            _ => MFY.YamlSerializer.SerializeToUtf8Bytes((List<Record>)graph, MeziantouGenerated.ListRecord),
         };
 
         public static ReadOnlyMemory<byte> VYaml(object graph, Family family) => family switch
@@ -378,6 +405,7 @@ namespace Styml.Benchmarks
     public class SerializeReflection : WriteScenario
     {
         [Benchmark(Baseline = true), Input(Form.Json)] public object Styml() => WriteLibraries.Styml(_graph, _doc.Family, WriteLibraries.StymlOptions);
+        [Benchmark, Input(Form.Json)] public object Meziantou() => WriteLibraries.Meziantou(_graph, _doc.Family);
         [Benchmark, Input(Form.Json)] public object YamlDotNet() => WriteLibraries.YamlDotNet(_graph, _doc.Family, WriteLibraries.YamlDotNetReflection);
         [Benchmark, Input(Form.Json)] public object SharpYaml() => WriteLibraries.SharpYaml(_graph, _doc.Family);
         [Benchmark, Input(Form.Json)] public object Stj() => WriteLibraries.Json(_graph, _doc.Family);
@@ -386,6 +414,7 @@ namespace Styml.Benchmarks
     public class SerializeSourceGen : WriteScenario
     {
         [Benchmark(Baseline = true), Input(Form.Json)] public object Styml() => WriteLibraries.StymlGeneratedWrite(_graph, _doc.Family, WriteLibraries.StymlGenerated);
+        [Benchmark, Input(Form.Json)] public object Meziantou() => WriteLibraries.MeziantouGeneratedWrite(_graph, _doc.Family);
         [Benchmark, Input(Form.Json)] public object YamlDotNet() => WriteLibraries.YamlDotNet(_graph, _doc.Family, WriteLibraries.YamlDotNetStatic);
         [Benchmark, Input(Form.Json)] public object SharpYaml() => WriteLibraries.SharpYamlGeneratedWrite(_graph, _doc.Family);
         [Benchmark, Input(Form.Json)] public long VYaml() => WriteLibraries.VYaml(_graph, _doc.Family).Length;

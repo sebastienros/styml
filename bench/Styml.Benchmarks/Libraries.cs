@@ -9,6 +9,7 @@ using System.Text.Json;
 using Styml.Benchmarks.Model;
 using SJ = System.Text.Json.JsonSerializer;
 using SY = SharpYaml;
+using MFY = Meziantou.Framework.Yaml;
 using VY = VYaml.Serialization.YamlSerializer;
 using YD = YamlDotNet.Serialization;
 using YS = System.Text.Yaml.YamlSerializer;
@@ -36,6 +37,10 @@ namespace Styml.Benchmarks
         // SharpYaml
         public static readonly SY.YamlSerializerOptions SharpYamlOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         public static readonly SharpYamlContext SharpYamlGenerated = SharpYamlContext.Default;
+
+        // Meziantou.Framework.Yaml
+        public static readonly MFY.YamlSerializerOptions MeziantouOptions = new() { PropertyNamingPolicy = MFY.YamlNamingPolicy.CamelCase };
+        public static readonly MeziantouContext MeziantouGenerated = MeziantouContext.Default;
 
         // VYaml (naming from [YamlObject(NamingConvention.LowerCamelCase)] on the model types)
         public static readonly global::VYaml.Serialization.YamlSerializerOptions VYamlOptions = global::VYaml.Serialization.YamlSerializerOptions.Standard;
@@ -122,6 +127,33 @@ namespace Styml.Benchmarks
             Family.Workflow => SY.YamlSerializer.Deserialize<Workflow>(text, SharpYamlGenerated),
             Family.OpenApi => SY.YamlSerializer.Deserialize<OpenApiDocument>(text, SharpYamlGenerated),
             _ => SY.YamlSerializer.Deserialize<List<Record>>(text, SharpYamlGenerated),
+        };
+
+        public static object? Meziantou(ReadOnlySpan<byte> utf8, Family family) => family switch
+        {
+            Family.K8s => MFY.YamlSerializer.Deserialize<K8sList>(utf8, MeziantouOptions),
+            Family.Compose => MFY.YamlSerializer.Deserialize<ComposeFile>(utf8, MeziantouOptions),
+            Family.Workflow => MFY.YamlSerializer.Deserialize<Workflow>(utf8, MeziantouOptions),
+            Family.OpenApi => MFY.YamlSerializer.Deserialize<OpenApiDocument>(utf8, MeziantouOptions),
+            _ => MFY.YamlSerializer.Deserialize<List<Record>>(utf8, MeziantouOptions),
+        };
+
+        public static object? MeziantouGeneratedRead(ReadOnlySpan<byte> utf8, Family family) => family switch
+        {
+            Family.K8s => MFY.YamlSerializer.Deserialize(utf8, MeziantouGenerated.K8sList),
+            Family.Compose => MFY.YamlSerializer.Deserialize(utf8, MeziantouGenerated.ComposeFile),
+            Family.Workflow => MFY.YamlSerializer.Deserialize(utf8, MeziantouGenerated.Workflow),
+            Family.OpenApi => MFY.YamlSerializer.Deserialize(utf8, MeziantouGenerated.OpenApiDocument),
+            _ => MFY.YamlSerializer.Deserialize(utf8, MeziantouGenerated.ListRecord),
+        };
+
+        public static object? MeziantouGeneratedText(string text, Family family) => family switch
+        {
+            Family.K8s => MFY.YamlSerializer.Deserialize(text, MeziantouGenerated.K8sList),
+            Family.Compose => MFY.YamlSerializer.Deserialize(text, MeziantouGenerated.ComposeFile),
+            Family.Workflow => MFY.YamlSerializer.Deserialize(text, MeziantouGenerated.Workflow),
+            Family.OpenApi => MFY.YamlSerializer.Deserialize(text, MeziantouGenerated.OpenApiDocument),
+            _ => MFY.YamlSerializer.Deserialize(text, MeziantouGenerated.ListRecord),
         };
 
         public static object? VYaml(ReadOnlyMemory<byte> utf8, Family family) => family switch
@@ -216,6 +248,21 @@ namespace Styml.Benchmarks
                 if (parser.Current is SY.Events.Scalar scalar)
                 {
                     n += scalar.Value.Length;
+                }
+            }
+            return n;
+        }
+
+        public static long MeziantouTokens(ReadOnlySpan<byte> utf8, bool text)
+        {
+            var reader = new MFY.Utf8YamlReader(utf8);
+            long n = 0;
+            while (reader.Read())
+            {
+                n++;
+                if (text && reader.TokenKind == MFY.Utf8YamlTokenKind.Scalar)
+                {
+                    n += reader.GetString().Length;
                 }
             }
             return n;

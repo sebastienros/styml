@@ -51,6 +51,7 @@
   </ItemGroup>
   <ItemGroup Label="Benchmarks (bench/, docs/benchmarks)">
     <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
+    <PackageVersion Include="Meziantou.Framework.Yaml" Version="2.0.23" />
     <PackageVersion Include="VYaml" Version="1.6.1" />
     <PackageVersion Include="Vecc.YamlDotNet.Analyzers.StaticGenerator" Version="18.1.2" />
   </ItemGroup>

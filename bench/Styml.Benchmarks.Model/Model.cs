@@ -4,9 +4,11 @@
 // library; a key that differs carries the mapping attribute of each library:
 //   JN  System.Text.Json and SharpYaml      SN  Styml
 //   YDM YamlDotNet                          VM  VYaml
+//   MN  Meziantou.Framework.Yaml
 using System.Collections.Generic;
 using VYaml.Annotations;
 using JN = System.Text.Json.Serialization.JsonPropertyNameAttribute;
+using MN = Meziantou.Framework.Yaml.Serialization.YamlPropertyNameAttribute;
 using SN = System.Text.Yaml.Serialization.YamlPropertyNameAttribute;
 using VM = VYaml.Annotations.YamlMemberAttribute;
 using YDM = YamlDotNet.Serialization.YamlMemberAttribute;
@@ -156,7 +158,7 @@ namespace Styml.Benchmarks.Model
     {
         public string? Image { get; set; }
 
-        [JN("container_name"), SN("container_name"), YDM(Alias = "container_name", ApplyNamingConventions = false), VM("container_name")]
+        [JN("container_name"), SN("container_name"), MN("container_name"), YDM(Alias = "container_name", ApplyNamingConventions = false), VM("container_name")]
         public string? ContainerName { get; set; }
 
         public string? Restart { get; set; }
@@ -165,7 +167,7 @@ namespace Styml.Benchmarks.Model
         public Dictionary<string, string>? Environment { get; set; }
         public List<string>? Volumes { get; set; }
 
-        [JN("depends_on"), SN("depends_on"), YDM(Alias = "depends_on", ApplyNamingConventions = false), VM("depends_on")]
+        [JN("depends_on"), SN("depends_on"), MN("depends_on"), YDM(Alias = "depends_on", ApplyNamingConventions = false), VM("depends_on")]
         public List<string>? DependsOn { get; set; }
 
         public List<string>? Networks { get; set; }
@@ -181,7 +183,7 @@ namespace Styml.Benchmarks.Model
         public string? Timeout { get; set; }
         public int? Retries { get; set; }
 
-        [JN("start_period"), SN("start_period"), YDM(Alias = "start_period", ApplyNamingConventions = false), VM("start_period")]
+        [JN("start_period"), SN("start_period"), MN("start_period"), YDM(Alias = "start_period", ApplyNamingConventions = false), VM("start_period")]
         public string? StartPeriod { get; set; }
     }
 
@@ -216,7 +218,7 @@ namespace Styml.Benchmarks.Model
     {
         public BranchFilter? Push { get; set; }
 
-        [JN("pull_request"), SN("pull_request"), YDM(Alias = "pull_request", ApplyNamingConventions = false), VM("pull_request")]
+        [JN("pull_request"), SN("pull_request"), MN("pull_request"), YDM(Alias = "pull_request", ApplyNamingConventions = false), VM("pull_request")]
         public BranchFilter? PullRequest { get; set; }
     }
 
@@ -232,7 +234,7 @@ namespace Styml.Benchmarks.Model
     {
         public string? Group { get; set; }
 
-        [JN("cancel-in-progress"), SN("cancel-in-progress"), YDM(Alias = "cancel-in-progress", ApplyNamingConventions = false), VM("cancel-in-progress")]
+        [JN("cancel-in-progress"), SN("cancel-in-progress"), MN("cancel-in-progress"), YDM(Alias = "cancel-in-progress", ApplyNamingConventions = false), VM("cancel-in-progress")]
         public bool? CancelInProgress { get; set; }
     }
 
@@ -241,12 +243,12 @@ namespace Styml.Benchmarks.Model
     {
         public string? Name { get; set; }
 
-        [JN("runs-on"), SN("runs-on"), YDM(Alias = "runs-on", ApplyNamingConventions = false), VM("runs-on")]
+        [JN("runs-on"), SN("runs-on"), MN("runs-on"), YDM(Alias = "runs-on", ApplyNamingConventions = false), VM("runs-on")]
         public string? RunsOn { get; set; }
 
         public List<string>? Needs { get; set; }
 
-        [JN("timeout-minutes"), SN("timeout-minutes"), YDM(Alias = "timeout-minutes", ApplyNamingConventions = false), VM("timeout-minutes")]
+        [JN("timeout-minutes"), SN("timeout-minutes"), MN("timeout-minutes"), YDM(Alias = "timeout-minutes", ApplyNamingConventions = false), VM("timeout-minutes")]
         public int? TimeoutMinutes { get; set; }
 
         public JobStrategy? Strategy { get; set; }
@@ -257,7 +259,7 @@ namespace Styml.Benchmarks.Model
     [YamlObject(NamingConvention.LowerCamelCase)]
     public partial class JobStrategy
     {
-        [JN("fail-fast"), SN("fail-fast"), YDM(Alias = "fail-fast", ApplyNamingConventions = false), VM("fail-fast")]
+        [JN("fail-fast"), SN("fail-fast"), MN("fail-fast"), YDM(Alias = "fail-fast", ApplyNamingConventions = false), VM("fail-fast")]
         public bool? FailFast { get; set; }
 
         public Dictionary<string, List<string>>? Matrix { get; set; }
@@ -274,10 +276,10 @@ namespace Styml.Benchmarks.Model
         public string? Run { get; set; }
         public Dictionary<string, string>? Env { get; set; }
 
-        [JN("working-directory"), SN("working-directory"), YDM(Alias = "working-directory", ApplyNamingConventions = false), VM("working-directory")]
+        [JN("working-directory"), SN("working-directory"), MN("working-directory"), YDM(Alias = "working-directory", ApplyNamingConventions = false), VM("working-directory")]
         public string? WorkingDirectory { get; set; }
 
-        [JN("continue-on-error"), SN("continue-on-error"), YDM(Alias = "continue-on-error", ApplyNamingConventions = false), VM("continue-on-error")]
+        [JN("continue-on-error"), SN("continue-on-error"), MN("continue-on-error"), YDM(Alias = "continue-on-error", ApplyNamingConventions = false), VM("continue-on-error")]
         public bool? ContinueOnError { get; set; }
     }
 
@@ -368,7 +370,7 @@ namespace Styml.Benchmarks.Model
     [YamlObject(NamingConvention.LowerCamelCase)]
     public partial class OpenApiSchema
     {
-        [JN("$ref"), SN("$ref"), YDM(Alias = "$ref", ApplyNamingConventions = false), VM("$ref")]
+        [JN("$ref"), SN("$ref"), MN("$ref"), YDM(Alias = "$ref", ApplyNamingConventions = false), VM("$ref")]
         public string? Ref { get; set; }
 
         public string? Type { get; set; }

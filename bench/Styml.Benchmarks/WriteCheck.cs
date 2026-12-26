@@ -36,6 +36,8 @@ namespace Styml.Benchmarks
                 ("Serialize Styml generated", () => Libraries.Styml(WriteLibraries.StymlGeneratedWrite(graph, doc.Family, WriteLibraries.StymlGenerated), doc.Family, Libraries.StymlOptions)),
                 ("Serialize STJ reflection", () => Libraries.Json(WriteLibraries.Json(graph, doc.Family), doc.Family)),
                 ("Serialize STJ generated", () => Libraries.Json(WriteLibraries.JsonGeneratedWrite(graph, doc.Family), doc.Family)),
+                ("Serialize Meziantou reflection", () => Libraries.Meziantou(WriteLibraries.Meziantou(graph, doc.Family), doc.Family)),
+                ("Serialize Meziantou generated", () => Libraries.Meziantou(WriteLibraries.MeziantouGeneratedWrite(graph, doc.Family), doc.Family)),
                 ("Serialize YamlDotNet reflection", () => Libraries.YamlDotNet(WriteLibraries.YamlDotNet(graph, doc.Family, WriteLibraries.YamlDotNetReflection), doc.Family, s_yamlDotNet)),
                 ("Serialize YamlDotNet static", () => Libraries.YamlDotNet(WriteLibraries.YamlDotNet(graph, doc.Family, WriteLibraries.YamlDotNetStatic), doc.Family, s_yamlDotNet)),
                 ("Serialize SharpYaml reflection", () => Libraries.SharpYaml(WriteLibraries.SharpYaml(graph, doc.Family), doc.Family)),

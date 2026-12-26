@@ -34,7 +34,8 @@ PLOT_HEIGHT = BOTTOM - TOP
 # Styml in the artwork's indigo; the other libraries in the Okabe-Ito palette (distinct under every common colour
 # vision deficiency); System.Text.Json in grey, as the reference rather than a rival.
 STYML, STYML_ALT, STJ = "#4F46E5", "#A5B4FC", "#9CA3AF"
-LIBRARIES = {"VYaml": "#E69F00", "SharpYaml": "#009E73", "YamlDotNet": "#D55E00"}
+LIBRARIES = {"Meziantou": "#56B4E9", "VYaml": "#E69F00", "SharpYaml": "#009E73", "YamlDotNet": "#D55E00"}
+MEZIANTOU_ALT = "#BAE6FD"
 
 # Each series: (benchmark method, label, colour, emphasised).
 def yaml_libraries(*names):
@@ -43,35 +44,36 @@ def yaml_libraries(*names):
 CHARTS = [
     {
         "file": "deserialize-sourcegen", "report": "DeserializeSourceGen", "readme": True, "title": "Deserialize, source-generated",
-        "series": [("Styml_Yaml", "Styml", STYML, True)] + yaml_libraries("VYaml", "SharpYaml", "YamlDotNet")
+        "series": [("Styml_Yaml", "Styml", STYML, True)] + yaml_libraries("Meziantou", "VYaml", "SharpYaml", "YamlDotNet")
                   + [("Stj", "System.Text.Json (JSON)", STJ, False)],
         "caption": ["UTF-8 bytes to the object model through each library's generated contract. System.Text.Json reads the same data as JSON."],
     },
     {
         "file": "deserialize-reflection", "report": "DeserializeReflection", "title": "Deserialize, reflection",
-        "series": [("Styml_Yaml", "Styml", STYML, True)] + yaml_libraries("SharpYaml", "YamlDotNet")
+        "series": [("Styml_Yaml", "Styml", STYML, True)] + yaml_libraries("Meziantou", "SharpYaml", "YamlDotNet")
                   + [("Stj", "System.Text.Json (JSON)", STJ, False)],
         "caption": ["VYaml has no reflection serializer. System.Text.Json reads the same data as JSON."],
     },
     {
         "file": "serialize-sourcegen", "report": "SerializeYamlSourceGen", "readme": True, "title": "Serialize, source-generated",
         "series": [("Styml_Block", "Styml", STYML, True), ("Styml_Block_Writer", "Styml, reused buffer", STYML_ALT, True)]
-                  + yaml_libraries("VYaml", "SharpYaml", "YamlDotNet") + [("Stj", "System.Text.Json (JSON)", STJ, False)],
+                  + yaml_libraries("Meziantou", "VYaml", "SharpYaml", "YamlDotNet") + [("Stj", "System.Text.Json (JSON)", STJ, False)],
         "log": True,
         "caption": ["Styml's first bar returns a new byte[]; its reused-buffer bar writes into a reused writer and buffer, as SharpYaml's",
-                    "and VYaml's rows do (SharpYaml's buffer is UTF-16). YamlDotNet returns a string. System.Text.Json writes JSON."],
+                    "and VYaml's rows do (SharpYaml's buffer is UTF-16). Meziantou returns a byte[]; YamlDotNet returns a string. System.Text.Json writes JSON."],
     },
     {
         "file": "dom-parse", "report": "DomParse", "readme": True, "title": "DOM parse",
-        "series": [("Styml_Yaml", "Styml YamlDocument", STYML, True), ("Styml_Node", "Styml YamlNode", STYML_ALT, True)]
+        "series": [("Styml_Yaml", "Styml YamlDocument", STYML, True), ("Styml_Node", "Styml YamlNode", STYML_ALT, True),
+                   ("Meziantou", "Meziantou YamlDocument", LIBRARIES["Meziantou"], False), ("Meziantou_Node", "Meziantou YamlNode", MEZIANTOU_ALT, False)]
                   + yaml_libraries("SharpYaml", "YamlDotNet")
                   + [("Stj", "JsonDocument (JSON)", STJ, False), ("Stj_Node", "JsonNode (JSON)", "#D1D5DB", False)],
         "caption": ["VYaml has no DOM. YamlDocument and JsonDocument rent their storage from the array pool and return it on dispose;",
-                    "YamlNode and JsonNode are the mutable models. YamlDotNet and SharpYaml build their YamlStream."],
+                    "YamlNode and JsonNode are the mutable models. YamlDotNet, SharpYaml and Meziantou's mutable DOM build a YamlStream."],
     },
     {
         "file": "tokenize", "report": "Tokenize", "title": "Tokenize (the reader alone)",
-        "series": [("Styml_Yaml", "Styml", STYML, True)] + yaml_libraries("VYaml", "SharpYaml", "YamlDotNet")
+        "series": [("Styml_Yaml", "Styml", STYML, True)] + yaml_libraries("Meziantou", "VYaml", "SharpYaml", "YamlDotNet")
                   + [("Stj", "System.Text.Json (JSON)", STJ, False)],
         "caption": ["Every token to the end. YamlDotNet and SharpYaml read a string decoded in setup; the others read UTF-8 bytes."],
     },

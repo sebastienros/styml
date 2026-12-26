@@ -12,6 +12,7 @@ using BenchmarkDotNet.Attributes;
 using Styml.Benchmarks.Model;
 using SJ = System.Text.Json.JsonSerializer;
 using SY = SharpYaml;
+using MFY = Meziantou.Framework.Yaml;
 using VY = VYaml.Serialization.YamlSerializer;
 using YD = YamlDotNet.Serialization;
 using YS = System.Text.Yaml.YamlSerializer;
@@ -38,6 +39,10 @@ namespace Styml.Benchmarks
         public static readonly SY.YamlSerializerOptions SharpYamlOptions = new() { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase, ReferenceHandling = SY.YamlReferenceHandling.Preserve };
         public static readonly SharpYamlContext SharpYamlGenerated = new(new SY.YamlSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase, ReferenceHandling = SY.YamlReferenceHandling.Preserve });
 
+        // Meziantou reads aliases and merge keys with ReferenceHandling = Preserve.
+        public static readonly MFY.YamlSerializerOptions MeziantouOptions = new() { PropertyNamingPolicy = MFY.YamlNamingPolicy.CamelCase, ReferenceHandling = MFY.YamlReferenceHandling.Preserve };
+        public static readonly MeziantouContext MeziantouGenerated = new(new MFY.YamlSerializerOptions { PropertyNamingPolicy = MFY.YamlNamingPolicy.CamelCase, ReferenceHandling = MFY.YamlReferenceHandling.Preserve });
+
         // AnchorsSerialize: references kept where the library can keep them.
         public static readonly StymlWriteContext StymlPreserveGenerated = new(new System.Text.Yaml.YamlSerializerOptions
         {
@@ -54,6 +59,13 @@ namespace Styml.Benchmarks
             ReferenceHandling = SY.YamlReferenceHandling.PreserveMinimal,
         });
 
+        public static readonly MeziantouWriteContext MeziantouPreserveGenerated = new(new MFY.YamlSerializerOptions
+        {
+            PropertyNamingPolicy = MFY.YamlNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = MFY.YamlIgnoreCondition.WhenWritingNull,
+            ReferenceHandling = MFY.YamlReferenceHandling.PreserveMinimal,
+        });
+
         public static ComposeFile? Styml(byte[] utf8, bool merge) => YS.Deserialize<ComposeFile>(utf8, merge ? StymlMergeOptions : Libraries.StymlOptions);
 
         public static ComposeFile? StymlGeneratedRead(byte[] utf8, bool merge) => YS.Deserialize(utf8, (merge ? StymlMergeGenerated : Libraries.StymlGenerated).ComposeFile);
@@ -65,6 +77,10 @@ namespace Styml.Benchmarks
         public static ComposeFile? SharpYaml(string text) => SY.YamlSerializer.Deserialize<ComposeFile>(text, SharpYamlOptions);
 
         public static ComposeFile? SharpYamlGeneratedRead(string text) => SY.YamlSerializer.Deserialize<ComposeFile>(text, SharpYamlGenerated);
+
+        public static ComposeFile? Meziantou(byte[] utf8) => MFY.YamlSerializer.Deserialize<ComposeFile>(utf8.AsSpan(), MeziantouOptions);
+
+        public static ComposeFile? MeziantouGeneratedRead(byte[] utf8) => MFY.YamlSerializer.Deserialize(utf8.AsSpan(), MeziantouGenerated.ComposeFile);
 
         public static ComposeFile? VYaml(ReadOnlyMemory<byte> utf8) => VY.Deserialize<ComposeFile>(utf8, Libraries.VYamlOptions);
 
@@ -93,18 +109,21 @@ namespace Styml.Benchmarks
     public class AnchorsTokenize : AnchorDocuments
     {
         [Benchmark(Baseline = true)] public long Styml_Yaml() => Libraries.StymlTokens(_doc.Yaml, Libraries.StymlReader, text: false);
+        [Benchmark] public long Meziantou() => Libraries.MeziantouTokens(_doc.Yaml, text: false);
         [Benchmark] public long YamlDotNet() => Libraries.YamlDotNetEvents(_doc.YamlText);
         [Benchmark] public long SharpYaml() => Libraries.SharpYamlEvents(_doc.YamlText);
         [Benchmark] public long VYaml() => Libraries.VYamlEvents(_doc.Yaml, text: false);
         [Benchmark, Input(Form.Json)] public long Stj() => Libraries.JsonTokens(_doc.Json, text: false);
     }
 
-    // Parse only: no DOM resolves merge keys. Styml keeps an alias row, YamlDotNet shares the anchored node, SharpYaml's
-    // model expands the alias into a copy.
+    // Parse only: no DOM resolves merge keys. Styml and Meziantou keep alias rows, YamlDotNet shares the anchored node,
+    // SharpYaml's model expands the alias into a copy.
     public class AnchorsDomParse : AnchorDocuments
     {
         [Benchmark(Baseline = true)] public long Styml_Yaml() => Dom.StymlDocument(_doc.Yaml);
         [Benchmark] public long Styml_Node() => Dom.StymlNode(_doc.Yaml);
+        [Benchmark] public long Meziantou() => Dom.Meziantou(_doc.Yaml);
+        [Benchmark] public long Meziantou_Node() => Dom.MeziantouNode(_doc.YamlText);
         [Benchmark] public long YamlDotNet() => Dom.YamlDotNet(_doc.YamlText);
         [Benchmark] public long SharpYaml() => Dom.SharpYaml(_doc.YamlText);
         [Benchmark] public long SharpYaml_Syntax() => Dom.SharpYamlSyntax(_doc.YamlText);
@@ -116,6 +135,7 @@ namespace Styml.Benchmarks
     public class AnchorsDeserializeReflection : AnchorDocuments
     {
         [Benchmark(Baseline = true)] public object? Styml_Yaml() => AnchorLibraries.Styml(_doc.Yaml, _merge);
+        [Benchmark] public object? Meziantou() => AnchorLibraries.Meziantou(_doc.Yaml);
         [Benchmark] public object? YamlDotNet() => AnchorLibraries.YamlDotNet(_doc.YamlText, _merge, AnchorLibraries.YamlDotNetReflection);
         [Benchmark, NotOnMerge] public object? SharpYaml() => AnchorLibraries.SharpYaml(_doc.YamlText);
         [Benchmark, Input(Form.Json)] public object? Stj() => AnchorLibraries.Json(_doc.Json);
@@ -124,6 +144,7 @@ namespace Styml.Benchmarks
     public class AnchorsDeserializeSourceGen : AnchorDocuments
     {
         [Benchmark(Baseline = true)] public object? Styml_Yaml() => AnchorLibraries.StymlGeneratedRead(_doc.Yaml, _merge);
+        [Benchmark] public object? Meziantou() => AnchorLibraries.MeziantouGeneratedRead(_doc.Yaml);
         [Benchmark] public object? YamlDotNet() => AnchorLibraries.YamlDotNet(_doc.YamlText, _merge, AnchorLibraries.YamlDotNetStatic);
         [Benchmark, NotOnMerge] public object? SharpYaml() => AnchorLibraries.SharpYamlGeneratedRead(_doc.YamlText);
         [Benchmark, NotOnMerge] public object? VYaml() => AnchorLibraries.VYaml(_doc.Yaml);
@@ -156,13 +177,14 @@ namespace Styml.Benchmarks
         internal byte[] WrittenChars => System.Text.Encoding.UTF8.GetBytes(_chars.WrittenSpan.ToArray());
 
         [Benchmark(Baseline = true), Input(Form.Yaml)] public byte[] Styml_Block() => YS.SerializeToUtf8Bytes(_graph, AnchorLibraries.StymlPreserveGenerated.ComposeFile);
+        [Benchmark, Input(Form.Yaml)] public byte[] Meziantou() => MFY.YamlSerializer.SerializeToUtf8Bytes(_graph, AnchorLibraries.MeziantouPreserveGenerated.ComposeFile);
         [Benchmark, Input(Form.Yaml)] public string YamlDotNet() => WriteLibraries.YamlDotNetStatic.Serialize(_graph);
         [Benchmark, Input(Form.Yaml)] public long SharpYaml() => YamlWriteLibraries.SharpYamlGeneratedBuffer(_graph, Family.Compose, AnchorLibraries.SharpYamlPreserveGenerated, _chars);
         [Benchmark, Input(Form.Yaml)] public long VYaml_Expanded() => YamlWriteLibraries.VYamlBuffer(_graph, Family.Compose, WriteLibraries.VYamlOptions, _buffer);
         [Benchmark, Input(Form.Json)] public byte[] Stj_Expanded() => SJ.SerializeToUtf8Bytes(_graph, WriteLibraries.JsonGenerated.ComposeFile);
     }
 
-    // The generated SharpYaml contexts bound to the anchors rows' options (the base class's constructor).
+    // The generated SharpYaml and Meziantou contexts bound to the anchors rows' options (the base class's constructor).
     internal partial class SharpYamlContext
     {
         public SharpYamlContext(SY.YamlSerializerOptions options)
@@ -174,6 +196,22 @@ namespace Styml.Benchmarks
     internal partial class SharpYamlWriteContext
     {
         public SharpYamlWriteContext(SY.YamlSerializerOptions options)
+            : base(options)
+        {
+        }
+    }
+
+    internal partial class MeziantouContext
+    {
+        public MeziantouContext(MFY.YamlSerializerOptions options)
+            : base(options)
+        {
+        }
+    }
+
+    internal partial class MeziantouWriteContext
+    {
+        public MeziantouWriteContext(MFY.YamlSerializerOptions options)
             : base(options)
         {
         }

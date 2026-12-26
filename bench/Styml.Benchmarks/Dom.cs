@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using MFY = Meziantou.Framework.Yaml;
 using YR = YamlDotNet.RepresentationModel;
 using SM = SharpYaml.Model;
 
@@ -21,6 +22,7 @@ namespace Styml.Benchmarks
     {
         public static readonly System.Text.Yaml.YamlDocumentOptions YamlOptions = new() { MaxDepth = 256 };
         public static readonly System.Text.Json.JsonDocumentOptions JsonOptions = new() { MaxDepth = 256 };
+        public static readonly MFY.Utf8YamlReaderOptions MeziantouOptions = new() { MaxDepth = 256 };
         private static readonly SharpYaml.Syntax.YamlSyntaxOptions s_syntaxOptions = new();
 
         // -------------------------------------------------------------------------------------------------------------
@@ -38,6 +40,23 @@ namespace Styml.Benchmarks
             DomCounts counts = default;
             Walk(node, ref counts);
             return counts.Scalars + counts.Collections;
+        }
+
+        public static long Meziantou(ReadOnlyMemory<byte> utf8)
+        {
+            using MFY.YamlDocument document = MFY.YamlDocument.Parse(utf8, MeziantouOptions);
+            return document.Root.GetLength();
+        }
+
+        public static long MeziantouNode(string text)
+        {
+            MFY.Nodes.YamlStream stream = MFY.Nodes.YamlStream.Load(new StringReader(text));
+            return stream[0].Contents switch
+            {
+                MFY.Nodes.YamlMapping mapping => mapping.Count,
+                MFY.Nodes.YamlSequence sequence => sequence.Count,
+                _ => 0,
+            };
         }
 
         public static long YamlDotNet(string text)
@@ -96,6 +115,21 @@ namespace Styml.Benchmarks
         {
             DomCounts counts = default;
             Walk(System.Text.Yaml.Nodes.YamlNode.Parse(utf8, documentOptions: YamlOptions), ref counts);
+            return counts;
+        }
+
+        public static DomCounts CountMeziantou(byte[] utf8, bool expand)
+        {
+            using MFY.YamlDocument document = MFY.YamlDocument.Parse(utf8, MeziantouOptions);
+            DomCounts counts = default;
+            Walk(document.Root, expand, ref counts);
+            return counts;
+        }
+
+        public static DomCounts CountMeziantouNode(string text)
+        {
+            DomCounts counts = default;
+            Walk(MFY.Nodes.YamlStream.Load(new StringReader(text))[0].Contents, ref counts);
             return counts;
         }
 
@@ -282,6 +316,65 @@ namespace Styml.Benchmarks
                 case System.Text.Json.Nodes.JsonArray sequence:
                     counts.Collections++;
                     foreach (System.Text.Json.Nodes.JsonNode? item in sequence)
+                    {
+                        Walk(item, ref counts);
+                    }
+                    break;
+                default:
+                    counts.Scalars++;
+                    break;
+            }
+        }
+
+        private static void Walk(MFY.YamlElement element, bool expand, ref DomCounts counts)
+        {
+            if (element.Kind == MFY.YamlElementKind.Alias)
+            {
+                if (!expand)
+                {
+                    counts.Aliases++;
+                    return;
+                }
+                element = element.ResolveAlias();
+            }
+            switch (element.Kind)
+            {
+                case MFY.YamlElementKind.Mapping:
+                    counts.Collections++;
+                    foreach (KeyValuePair<MFY.YamlElement, MFY.YamlElement> pair in element.EnumerateMapping())
+                    {
+                        Walk(pair.Key, expand, ref counts);
+                        Walk(pair.Value, expand, ref counts);
+                    }
+                    break;
+                case MFY.YamlElementKind.Sequence:
+                    counts.Collections++;
+                    foreach (MFY.YamlElement item in element.EnumerateSequence())
+                    {
+                        Walk(item, expand, ref counts);
+                    }
+                    break;
+                default:
+                    counts.Scalars++;
+                    break;
+            }
+        }
+
+        private static void Walk(MFY.Nodes.YamlNode? node, ref DomCounts counts)
+        {
+            switch (node)
+            {
+                case MFY.Nodes.YamlMapping mapping:
+                    counts.Collections++;
+                    foreach (KeyValuePair<MFY.Nodes.YamlNode, MFY.Nodes.YamlNode?> pair in mapping)
+                    {
+                        Walk(pair.Key, ref counts);
+                        Walk(pair.Value, ref counts);
+                    }
+                    break;
+                case MFY.Nodes.YamlSequence sequence:
+                    counts.Collections++;
+                    foreach (MFY.Nodes.YamlNode item in sequence)
                     {
                         Walk(item, ref counts);
                     }

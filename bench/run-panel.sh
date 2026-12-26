@@ -18,10 +18,10 @@ quiet() { loads | awk '{exit !($1 < 6 && $2 < 8)}'; }
 # class: the rows it runs.
 rows() {
   case $1 in
-    Tokenize|DeserializeSourceGen) echo "Styml_Yaml YamlDotNet SharpYaml VYaml Stj" ;;
-    DeserializeReflection) echo "Styml_Yaml YamlDotNet SharpYaml Stj" ;;
-    SerializeYamlSourceGen) echo "Styml_Block Styml_Block_Writer YamlDotNet SharpYaml VYaml Stj" ;;
-    DomParse) echo "Styml_Yaml Styml_Node YamlDotNet SharpYaml Stj Stj_Node" ;;
+    Tokenize|DeserializeSourceGen) echo "Styml_Yaml Meziantou YamlDotNet SharpYaml VYaml Stj" ;;
+    DeserializeReflection) echo "Styml_Yaml Meziantou YamlDotNet SharpYaml Stj" ;;
+    SerializeYamlSourceGen) echo "Styml_Block Styml_Block_Writer Meziantou Meziantou_Buffer YamlDotNet SharpYaml VYaml Stj" ;;
+    DomParse) echo "Styml_Yaml Styml_Node Meziantou Meziantou_Node YamlDotNet SharpYaml Stj Stj_Node" ;;
   esac
 }
 status=0

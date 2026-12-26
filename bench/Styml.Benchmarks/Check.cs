@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MFY = Meziantou.Framework.Yaml;
 using SY = SharpYaml;
 
 namespace Styml.Benchmarks
@@ -61,6 +62,9 @@ namespace Styml.Benchmarks
                 ("Styml yaml from string", () => Libraries.StymlText(doc.YamlText, doc.Family, Libraries.StymlGenerated)),
                 ("STJ generated", () => Libraries.JsonGeneratedRead(doc.Json, doc.Family)),
                 ("STJ from string", () => Libraries.JsonGeneratedText(doc.JsonText, doc.Family)),
+                ("Meziantou reflection", () => Libraries.Meziantou(doc.Yaml, doc.Family)),
+                ("Meziantou generated", () => Libraries.MeziantouGeneratedRead(doc.Yaml, doc.Family)),
+                ("Meziantou from string", () => Libraries.MeziantouGeneratedText(doc.YamlText, doc.Family)),
                 ("YamlDotNet reflection", () => Libraries.YamlDotNet(doc.YamlText, doc.Family, Libraries.YamlDotNetReflection)),
                 ("YamlDotNet static", () => Libraries.YamlDotNet(doc.YamlText, doc.Family, Libraries.YamlDotNetStatic)),
                 ("SharpYaml reflection", () => Libraries.SharpYaml(doc.YamlText, doc.Family)),
@@ -109,6 +113,7 @@ namespace Styml.Benchmarks
                 ("Styml json", StymlCounts(doc.Json, Libraries.StymlReader)),
                 ("Styml json nokeys", StymlCounts(doc.Json, Libraries.StymlReaderNoKeys)),
                 ("STJ", JsonCounts(doc.Json)),
+                ("Meziantou", MeziantouCounts(doc.Yaml)),
                 ("YamlDotNet", YamlDotNetCounts(doc.YamlText)),
                 ("SharpYaml", SharpYamlCounts(doc.YamlText)),
                 ("VYaml", VYamlCounts(doc.Yaml)),
@@ -142,6 +147,7 @@ namespace Styml.Benchmarks
                 ("Styml json", Libraries.StymlTokens(doc.Json, Libraries.StymlReader, text: true) - Libraries.StymlTokens(doc.Json, Libraries.StymlReader, text: false)),
                 ("Styml json nokeys", Libraries.StymlTokens(doc.Json, Libraries.StymlReaderNoKeys, text: true) - Libraries.StymlTokens(doc.Json, Libraries.StymlReaderNoKeys, text: false)),
                 ("STJ", Libraries.JsonTokens(doc.Json, text: true) - Libraries.JsonTokens(doc.Json, text: false)),
+                ("Meziantou", Libraries.MeziantouTokens(doc.Yaml, text: true) - Libraries.MeziantouTokens(doc.Yaml, text: false)),
                 ("VYaml", Libraries.VYamlEvents(doc.Yaml, text: true) - Libraries.VYamlEvents(doc.Yaml, text: false)),
             };
             if (doc.MinJson is not null)
@@ -207,6 +213,26 @@ namespace Styml.Benchmarks
                     case JsonTokenType.False:
                     case JsonTokenType.Null:
                         scalars++;
+                        break;
+                }
+            }
+            return (scalars, starts);
+        }
+
+        private static (long, long) MeziantouCounts(ReadOnlySpan<byte> utf8)
+        {
+            var reader = new MFY.Utf8YamlReader(utf8);
+            long scalars = 0, starts = 0;
+            while (reader.Read())
+            {
+                switch (reader.TokenKind)
+                {
+                    case MFY.Utf8YamlTokenKind.Scalar:
+                        scalars++;
+                        break;
+                    case MFY.Utf8YamlTokenKind.MappingStart:
+                    case MFY.Utf8YamlTokenKind.SequenceStart:
+                        starts++;
                         break;
                 }
             }

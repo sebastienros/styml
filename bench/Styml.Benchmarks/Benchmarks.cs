@@ -37,6 +37,7 @@ namespace Styml.Benchmarks
         [Benchmark] public long Styml_Yaml_NoKeys() => Libraries.StymlTokens(_doc.Yaml, Libraries.StymlReaderNoKeys, text: false);
         [Benchmark, Input(Form.Json)] public long Styml_Json() => Libraries.StymlTokens(_doc.Json, Libraries.StymlReader, text: false);
         [Benchmark, Input(Form.Json)] public long Styml_Json_NoKeys() => Libraries.StymlTokens(_doc.Json, Libraries.StymlReaderNoKeys, text: false);
+        [Benchmark] public long Meziantou() => Libraries.MeziantouTokens(_doc.Yaml, text: false);
         [Benchmark] public long YamlDotNet() => Libraries.YamlDotNetEvents(_doc.YamlText);
         [Benchmark] public long SharpYaml() => Libraries.SharpYamlEvents(_doc.YamlText);
         [Benchmark] public long VYaml() => Libraries.VYamlEvents(_doc.Yaml, text: false);
@@ -75,6 +76,8 @@ namespace Styml.Benchmarks
         // M6b: the other DOMs. The methods above are unchanged, for the M5
         // sitting's rows. The text-input libraries read the string decoded in setup; VYaml has no DOM.
         [Benchmark] public long Styml_Node() => Dom.StymlNode(_doc.Yaml);
+        [Benchmark] public long Meziantou() => Dom.Meziantou(_doc.Yaml);
+        [Benchmark] public long Meziantou_Node() => Dom.MeziantouNode(_doc.YamlText);
         [Benchmark] public long YamlDotNet() => Dom.YamlDotNet(_doc.YamlText);
         [Benchmark] public long SharpYaml() => Dom.SharpYaml(_doc.YamlText);
         [Benchmark] public long SharpYaml_Syntax() => Dom.SharpYamlSyntax(_doc.YamlText);
@@ -95,6 +98,7 @@ namespace Styml.Benchmarks
         [Benchmark] public long Styml_Yaml_NoKeys() => Libraries.StymlTokens(_doc.Yaml, Libraries.StymlReaderNoKeys, text: true);
         [Benchmark, Input(Form.Json)] public long Styml_Json() => Libraries.StymlTokens(_doc.Json, Libraries.StymlReader, text: true);
         [Benchmark, Input(Form.Json)] public long Styml_Json_NoKeys() => Libraries.StymlTokens(_doc.Json, Libraries.StymlReaderNoKeys, text: true);
+        [Benchmark] public long Meziantou() => Libraries.MeziantouTokens(_doc.Yaml, text: true);
         [Benchmark] public long VYaml() => Libraries.VYamlEvents(_doc.Yaml, text: true);
         [Benchmark, Input(Form.Json)] public long Stj() => Libraries.JsonTokens(_doc.Json, text: true);
     }
@@ -106,6 +110,7 @@ namespace Styml.Benchmarks
         [Benchmark] public object? Styml_Yaml_NoKeys() => Libraries.Styml(_doc.Yaml, _doc.Family, Libraries.StymlOptionsNoKeys);
         [Benchmark, Input(Form.Json)] public object? Styml_Json() => Libraries.Styml(_doc.Json, _doc.Family, Libraries.StymlOptions);
         [Benchmark, Input(Form.Json)] public object? Styml_Json_NoKeys() => Libraries.Styml(_doc.Json, _doc.Family, Libraries.StymlOptionsNoKeys);
+        [Benchmark] public object? Meziantou() => Libraries.Meziantou(_doc.Yaml, _doc.Family);
         [Benchmark] public object? YamlDotNet() => Libraries.YamlDotNet(_doc.YamlText, _doc.Family, Libraries.YamlDotNetReflection);
         [Benchmark] public object? SharpYaml() => Libraries.SharpYaml(_doc.YamlText, _doc.Family);
         [Benchmark, Input(Form.Json)] public object? Stj() => Libraries.Json(_doc.Json, _doc.Family);
@@ -117,6 +122,7 @@ namespace Styml.Benchmarks
         [Benchmark] public object? Styml_Yaml_NoKeys() => Libraries.StymlGeneratedRead(_doc.Yaml, _doc.Family, Libraries.StymlGeneratedNoKeys);
         [Benchmark, Input(Form.Json)] public object? Styml_Json() => Libraries.StymlGeneratedRead(_doc.Json, _doc.Family, Libraries.StymlGenerated);
         [Benchmark, Input(Form.Json)] public object? Styml_Json_NoKeys() => Libraries.StymlGeneratedRead(_doc.Json, _doc.Family, Libraries.StymlGeneratedNoKeys);
+        [Benchmark] public object? Meziantou() => Libraries.MeziantouGeneratedRead(_doc.Yaml, _doc.Family);
         [Benchmark] public object? YamlDotNet() => Libraries.YamlDotNet(_doc.YamlText, _doc.Family, Libraries.YamlDotNetStatic);
         [Benchmark] public object? SharpYaml() => Libraries.SharpYamlGeneratedRead(_doc.YamlText, _doc.Family);
         [Benchmark] public object? VYaml() => Libraries.VYaml(_doc.Yaml, _doc.Family);
@@ -131,6 +137,7 @@ namespace Styml.Benchmarks
         public override string Document { get; set; } = null!;
 
         [Benchmark(Baseline = true)] public object? Styml_Yaml() => Libraries.StymlText(_doc.YamlText, _doc.Family, Libraries.StymlGenerated);
+        [Benchmark] public object? Meziantou() => Libraries.MeziantouGeneratedText(_doc.YamlText, _doc.Family);
         [Benchmark] public object? YamlDotNet() => Libraries.YamlDotNet(_doc.YamlText, _doc.Family, Libraries.YamlDotNetStatic);
         [Benchmark] public object? SharpYaml() => Libraries.SharpYamlGeneratedRead(_doc.YamlText, _doc.Family);
         [Benchmark] public object? VYaml() => Libraries.VYaml(Encoding.UTF8.GetBytes(_doc.YamlText), _doc.Family);

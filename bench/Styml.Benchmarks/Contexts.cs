@@ -68,6 +68,26 @@ namespace Styml.Benchmarks
     {
     }
 
+    [Meziantou.Framework.Yaml.Serialization.YamlSourceGenerationOptions(PropertyNamingPolicy = Meziantou.Framework.Yaml.YamlKnownNamingPolicy.CamelCase)]
+    [Meziantou.Framework.Yaml.Serialization.YamlSerializable(typeof(K8sList))]
+    [Meziantou.Framework.Yaml.Serialization.YamlSerializable(typeof(ComposeFile))]
+    [Meziantou.Framework.Yaml.Serialization.YamlSerializable(typeof(Workflow))]
+    [Meziantou.Framework.Yaml.Serialization.YamlSerializable(typeof(OpenApiDocument))]
+    [Meziantou.Framework.Yaml.Serialization.YamlSerializable(typeof(List<Record>))]
+    internal partial class MeziantouContext : Meziantou.Framework.Yaml.Serialization.YamlSerializerContext
+    {
+    }
+
+    [Meziantou.Framework.Yaml.Serialization.YamlSourceGenerationOptions(PropertyNamingPolicy = Meziantou.Framework.Yaml.YamlKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = Meziantou.Framework.Yaml.YamlIgnoreCondition.WhenWritingNull)]
+    [Meziantou.Framework.Yaml.Serialization.YamlSerializable(typeof(K8sList))]
+    [Meziantou.Framework.Yaml.Serialization.YamlSerializable(typeof(ComposeFile))]
+    [Meziantou.Framework.Yaml.Serialization.YamlSerializable(typeof(Workflow))]
+    [Meziantou.Framework.Yaml.Serialization.YamlSerializable(typeof(OpenApiDocument))]
+    [Meziantou.Framework.Yaml.Serialization.YamlSerializable(typeof(List<Record>))]
+    internal partial class MeziantouWriteContext : Meziantou.Framework.Yaml.Serialization.YamlSerializerContext
+    {
+    }
+
     [YamlDotNet.Serialization.YamlStaticContext]
     [YamlDotNet.Serialization.YamlSerializable(typeof(K8sList))]
     [YamlDotNet.Serialization.YamlSerializable(typeof(Deployment))]

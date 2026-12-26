@@ -31,13 +31,20 @@ LABELS = {
     "Styml_Block": "Styml",
     "Styml_Block_Writer": "Styml, reused writer and buffer",
     "Styml_Node": "Styml `YamlNode`",
+    "Meziantou": "Meziantou",
+    "Meziantou_Buffer": "Meziantou, reused buffer",
+    "Meziantou_Node": "Meziantou `YamlNode`",
     "YamlDotNet": "YamlDotNet",
     "SharpYaml": "SharpYaml",
     "VYaml": "VYaml",
     "Stj": "System.Text.Json (JSON input)",
     "Stj_Node": "System.Text.Json `JsonNode` (JSON input)",
 }
-DOM_LABELS = {"Styml_Yaml": "Styml `YamlDocument`", "Stj": "System.Text.Json `JsonDocument` (JSON input)"}
+DOM_LABELS = {
+    "Styml_Yaml": "Styml `YamlDocument`",
+    "Meziantou": "Meziantou `YamlDocument`",
+    "Stj": "System.Text.Json `JsonDocument` (JSON input)",
+}
 SERIALIZE_STJ = "System.Text.Json (JSON output)"
 
 
@@ -87,15 +94,15 @@ def fmt_bytes(b):
 
 # The pivot tables: one row per scenario, one column per library, Styml's cell bold, "n/a" where a library has no
 # such API (None) and "—" where the panel does not measure it (""). Each row: (title, class, methods by column).
-PIVOT_COLUMNS = ["Styml", "VYaml", "SharpYaml", "YamlDotNet", "System.Text.Json"]
+PIVOT_COLUMNS = ["Styml", "Meziantou", "VYaml", "SharpYaml", "YamlDotNet", "System.Text.Json"]
 PIVOT_ROWS = [
-    ("Deserialize, source-generated", "DeserializeSourceGen", ["Styml_Yaml", "VYaml", "SharpYaml", "YamlDotNet", "Stj"]),
-    ("Deserialize, reflection", "DeserializeReflection", ["Styml_Yaml", None, "SharpYaml", "YamlDotNet", "Stj"]),
-    ("Serialize, source-generated", "SerializeYamlSourceGen", ["Styml_Block", "VYaml", "SharpYaml", "YamlDotNet", "Stj"]),
-    ("Serialize, reused buffer", "SerializeYamlSourceGen", ["Styml_Block_Writer", "VYaml", "SharpYaml", "", ""]),
-    ("DOM parse (`YamlDocument`, `JsonDocument`)", "DomParse", ["Styml_Yaml", None, "SharpYaml", "YamlDotNet", "Stj"]),
-    ("DOM parse, mutable (`YamlNode`, `JsonNode`)", "DomParse", ["Styml_Node", None, "SharpYaml", "YamlDotNet", "Stj_Node"]),
-    ("Tokenize", "Tokenize", ["Styml_Yaml", "VYaml", "SharpYaml", "YamlDotNet", "Stj"]),
+    ("Deserialize, source-generated", "DeserializeSourceGen", ["Styml_Yaml", "Meziantou", "VYaml", "SharpYaml", "YamlDotNet", "Stj"]),
+    ("Deserialize, reflection", "DeserializeReflection", ["Styml_Yaml", "Meziantou", None, "SharpYaml", "YamlDotNet", "Stj"]),
+    ("Serialize, source-generated", "SerializeYamlSourceGen", ["Styml_Block", "Meziantou", "VYaml", "SharpYaml", "YamlDotNet", "Stj"]),
+    ("Serialize, reused buffer", "SerializeYamlSourceGen", ["Styml_Block_Writer", "Meziantou_Buffer", "VYaml", "SharpYaml", "", ""]),
+    ("DOM parse (`YamlDocument`, `JsonDocument`)", "DomParse", ["Styml_Yaml", "Meziantou", None, "SharpYaml", "YamlDotNet", "Stj"]),
+    ("DOM parse, mutable (`YamlNode`, `JsonNode`)", "DomParse", ["Styml_Node", "Meziantou_Node", None, "SharpYaml", "YamlDotNet", "Stj_Node"]),
+    ("Tokenize", "Tokenize", ["Styml_Yaml", "Meziantou", "VYaml", "SharpYaml", "YamlDotNet", "Stj"]),
 ]
 
 

@@ -55,6 +55,7 @@ namespace Styml.Benchmarks
             generated.Setup();
 
             Reader styml = output => Libraries.Styml(output, doc.Family, Libraries.StymlOptions);
+            Reader meziantou = output => Libraries.Meziantou(output, doc.Family);
             Reader yamlDotNet = output => Libraries.YamlDotNet(Encoding.UTF8.GetString(output), doc.Family, s_yamlDotNet);
             Reader sharpYaml = output => Libraries.SharpYaml(Encoding.UTF8.GetString(output), doc.Family);
             Reader vyaml = output => Libraries.VYaml(output, doc.Family);
@@ -72,12 +73,16 @@ namespace Styml.Benchmarks
                 ("reflection Styml_Block", reflectionBlock, new[] { styml }),
                 ("reflection Styml_Block_Writer", reflectionWriter, new[] { styml }),
                 ("reflection Styml_Json", (byte[])reflection.Styml_Json(), new[] { styml, stj }),
+                ("reflection Meziantou", (byte[])reflection.Meziantou(), new[] { styml, meziantou }),
+                ("reflection Meziantou_Buffer", RunChars(() => reflection.Meziantou_Buffer(), reflection), new[] { styml, meziantou }),
                 ("reflection YamlDotNet", Encoding.UTF8.GetBytes((string)reflection.YamlDotNet()), new[] { styml, yamlDotNet }),
                 ("reflection SharpYaml", RunChars(() => reflection.SharpYaml(), reflection), new[] { styml, sharpYaml }),
                 ("reflection Stj", (byte[])reflection.Stj(), new[] { styml, stj }),
                 ("generated Styml_Block", generatedBlock, new[] { styml }),
                 ("generated Styml_Block_Writer", generatedWriter, new[] { styml }),
                 ("generated Styml_Json", (byte[])generated.Styml_Json(), new[] { styml, stj }),
+                ("generated Meziantou", (byte[])generated.Meziantou(), new[] { styml, meziantou }),
+                ("generated Meziantou_Buffer", RunChars(() => generated.Meziantou_Buffer(), generated), new[] { styml, meziantou }),
                 ("generated YamlDotNet", Encoding.UTF8.GetBytes((string)generated.YamlDotNet()), new[] { styml, yamlDotNet }),
                 ("generated SharpYaml", RunChars(() => generated.SharpYaml(), generated), new[] { styml, sharpYaml }),
                 ("generated VYaml", Run(() => generated.VYaml(), generated), new[] { styml, vyaml }),
@@ -223,6 +228,7 @@ namespace Styml.Benchmarks
             var pairs = new List<(string Label, string Text, byte[] Bytes)>
             {
                 ("Styml_Block", strings.Styml_Block(), (byte[])generated.Styml_Block()),
+                ("Meziantou", strings.Meziantou(), (byte[])generated.Meziantou()),
                 ("YamlDotNet", strings.YamlDotNet(), Encoding.UTF8.GetBytes((string)generated.YamlDotNet())),
                 ("SharpYaml", strings.SharpYaml(), RunChars(() => generated.SharpYaml(), generated)),
                 ("VYaml", strings.VYaml(), Run(() => generated.VYaml(), generated)),
@@ -254,6 +260,8 @@ namespace Styml.Benchmarks
             {
                 ("Styml document", Dom.CountStyml(doc.Yaml, expand: false)),
                 ("Styml node", Dom.CountStymlNode(doc.Yaml)),
+                ("Meziantou document", Dom.CountMeziantou(doc.Yaml, expand: false)),
+                ("Meziantou node", Dom.CountMeziantouNode(doc.YamlText)),
                 ("YamlDotNet", Dom.CountYamlDotNet(doc.YamlText)),
                 ("SharpYaml", Dom.CountSharpYaml(doc.YamlText)),
                 ("STJ document", Dom.CountStj(doc.Json)),
@@ -297,6 +305,23 @@ namespace Styml.Benchmarks
                     case System.Text.Yaml.YamlTokenType.Null:
                         scalars++;
                         break;
+                }
+            }
+            return (scalars, starts, aliases);
+        }
+
+        private static (long, long, long) MeziantouTokenCounts(ReadOnlySpan<byte> utf8)
+        {
+            var reader = new Meziantou.Framework.Yaml.Utf8YamlReader(utf8);
+            long scalars = 0, starts = 0, aliases = 0;
+            while (reader.Read())
+            {
+                switch (reader.TokenKind)
+                {
+                    case Meziantou.Framework.Yaml.Utf8YamlTokenKind.Scalar: scalars++; break;
+                    case Meziantou.Framework.Yaml.Utf8YamlTokenKind.MappingStart:
+                    case Meziantou.Framework.Yaml.Utf8YamlTokenKind.SequenceStart: starts++; break;
+                    case Meziantou.Framework.Yaml.Utf8YamlTokenKind.Alias: aliases++; break;
                 }
             }
             return (scalars, starts, aliases);
@@ -365,6 +390,7 @@ namespace Styml.Benchmarks
             (long, long, long) tokens = StymlTokenCounts(doc.Yaml);
             foreach ((string label, (long, long, long) counts) in new[]
             {
+                ("Meziantou", MeziantouTokenCounts(doc.Yaml)),
                 ("YamlDotNet", YamlDotNetTokenCounts(doc.YamlText)),
                 ("SharpYaml", SharpYamlTokenCounts(doc.YamlText)),
                 ("VYaml", VYamlTokenCounts(doc.Yaml)),
@@ -377,11 +403,13 @@ namespace Styml.Benchmarks
             }
             (long jsonScalars, long jsonStarts) = (StymlTokenCounts(doc.Json).Scalars, StymlTokenCounts(doc.Json).Starts);
 
-            // DOM: Styml's alias rows and YamlDotNet's shared nodes, counted once; SharpYaml's expanded copies against
-            // Styml's walk descending into aliases.
+            // DOM: Styml's and Meziantou's alias rows and YamlDotNet's shared nodes, counted once; SharpYaml's and
+            // Meziantou's mutable model expanded copies against Styml's walk descending into aliases.
             var compact = new DomCounts(tokens.Item1, tokens.Item2, tokens.Item3);
             DomCounts stymlCompact = Dom.CountStyml(doc.Yaml, expand: false);
             DomCounts stymlExpanded = Dom.CountStyml(doc.Yaml, expand: true);
+            DomCounts meziantouCompact = Dom.CountMeziantou(doc.Yaml, expand: false);
+            DomCounts meziantouNode = Dom.CountMeziantouNode(doc.YamlText);
             DomCounts yamlDotNet = Dom.CountYamlDotNet(doc.YamlText);
             DomCounts sharpYaml = Dom.CountSharpYaml(doc.YamlText);
             DomCounts stymlNode = Dom.CountStymlNode(doc.Yaml);
@@ -390,6 +418,10 @@ namespace Styml.Benchmarks
             {
                 failures.AppendLine($"  DOM Styml document: {stymlCompact}; tokens give {compact}");
             }
+            if (meziantouCompact != compact)
+            {
+                failures.AppendLine($"  DOM Meziantou document: {meziantouCompact}; tokens give {compact}");
+            }
             if (yamlDotNet != compact)
             {
                 failures.AppendLine($"  DOM YamlDotNet: {yamlDotNet}; tokens give {compact}");
@@ -397,6 +429,10 @@ namespace Styml.Benchmarks
             if (sharpYaml != stymlExpanded)
             {
                 failures.AppendLine($"  DOM SharpYaml (expanded): {sharpYaml}; Styml expanded {stymlExpanded}");
+            }
+            if (meziantouNode != stymlExpanded)
+            {
+                failures.AppendLine($"  DOM Meziantou node (expanded): {meziantouNode}; Styml expanded {stymlExpanded}");
             }
             if (!merge && stymlExpanded != stj)
             {
@@ -410,6 +446,8 @@ namespace Styml.Benchmarks
             {
                 ("Styml reflection", () => AnchorLibraries.Styml(doc.Yaml, merge)),
                 ("Styml generated", () => AnchorLibraries.StymlGeneratedRead(doc.Yaml, merge)),
+                ("Meziantou reflection", () => AnchorLibraries.Meziantou(doc.Yaml)),
+                ("Meziantou generated", () => AnchorLibraries.MeziantouGeneratedRead(doc.Yaml)),
                 ("YamlDotNet reflection", () => AnchorLibraries.YamlDotNet(doc.YamlText, merge, AnchorLibraries.YamlDotNetReflection)),
                 ("YamlDotNet static", () => AnchorLibraries.YamlDotNet(doc.YamlText, merge, AnchorLibraries.YamlDotNetStatic)),
                 ("STJ generated", () => AnchorLibraries.JsonGeneratedRead(doc.Json)),
@@ -447,8 +485,8 @@ namespace Styml.Benchmarks
             {
                 throw new InvalidOperationException($"Equal-work check failed for {doc.Name} (anchors):\n{failures}");
             }
-            log.WriteLine($"{doc.Name}: {doc.Yaml.Length:N0} bytes, {tokens.Item3:N0} aliases; 4 token streams equal ({compact}); twin {jsonScalars:N0} scalars, {jsonStarts:N0} starts (not compared)");
-            log.WriteLine($"{doc.Name}: DOM Styml document = YamlDotNet ({compact}); SharpYaml = Styml expanded ({stymlExpanded}); Styml node {stymlNode}{(merge ? "" : $"; expanded = twin {(stymlExpanded == stj ? "yes" : "no")}")}");
+            log.WriteLine($"{doc.Name}: {doc.Yaml.Length:N0} bytes, {tokens.Item3:N0} aliases; 5 token streams equal ({compact}); twin {jsonScalars:N0} scalars, {jsonStarts:N0} starts (not compared)");
+            log.WriteLine($"{doc.Name}: DOM Styml document = Meziantou document = YamlDotNet ({compact}); SharpYaml = Meziantou node = Styml expanded ({stymlExpanded}); Styml node {stymlNode}{(merge ? "" : $"; expanded = twin {(stymlExpanded == stj ? "yes" : "no")}")}");
             log.WriteLine($"{doc.Name}: {reads.Count} graphs equal the expanded twin's, Styml with its default alias limits{(merge ? " and ResolveMergeKeys" : "")}");
             if (serialized.Length > 0)
             {
@@ -477,6 +515,7 @@ namespace Styml.Benchmarks
             var rows = new List<(string Label, byte[] Output, bool KeepsReferences)>
             {
                 ("Styml_Block", scenario.Styml_Block(), true),
+                ("Meziantou", scenario.Meziantou(), true),
                 ("YamlDotNet", Encoding.UTF8.GetBytes(scenario.YamlDotNet()), true),
                 ("SharpYaml", sharpYaml, true),
                 ("VYaml_Expanded", vyaml, false),
