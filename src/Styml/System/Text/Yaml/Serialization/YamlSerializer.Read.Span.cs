@@ -136,64 +136,82 @@ namespace System.Text.Yaml
         {
             Debug.Assert(yamlTypeInfo.IsConfigured);
 
-            if (yamlTypeInfo.Options.ResolveMergeKeys && RewriteMergeKeys(utf8Yaml.Slice(0, actualByteCount ?? utf8Yaml.Length), yamlTypeInfo.Options, schema, reread) is byte[] merged)
+            PooledByteBufferWriter? mergedBuffer = null;
+            try
             {
-                // The merged text is the writer's: it has no JSON comments, and its '//' is text.
-                utf8Yaml = merged;
-                actualByteCount = null;
-                reread = YamlRereadComments.None;
-            }
+                if (yamlTypeInfo.Options.ResolveMergeKeys && RewriteMergeKeysToBuffer(utf8Yaml.Slice(0, actualByteCount ?? utf8Yaml.Length), yamlTypeInfo.Options, schema, reread) is PooledByteBufferWriter merged)
+                {
+                    // The merged text is the writer's: it has no JSON comments, and its '//' is text.
+                    mergedBuffer = merged;
+                    utf8Yaml = merged.WrittenSpan;
+                    actualByteCount = null;
+                    reread = YamlRereadComments.None;
+                }
 
-            YamlReaderOptions readerOptions = yamlTypeInfo.Options.GetReaderOptions();
-            if (schema is YamlSchemaKind kind)
+                YamlReaderOptions readerOptions = yamlTypeInfo.Options.GetReaderOptions();
+                if (schema is YamlSchemaKind kind)
+                {
+                    // M5c: a re-read of a node (Core) or of an element (its document's schema).
+                    readerOptions.Schema = kind;
+                }
+
+                YamlReaderState readerState = CreateReadState(ref readerOptions, reread);
+                var reader = new Utf8YamlReader(utf8Yaml, isFinalBlock: true, readerState);
+
+                ReadStack state = default;
+                state.Initialize(yamlTypeInfo);
+
+                TValue? value = yamlTypeInfo.Deserialize(ref reader, ref state);
+
+                // The reader should have thrown if we have remaining bytes, unless AllowMultipleValues is true.
+                Debug.Assert(reader.BytesConsumed == (actualByteCount ?? utf8Yaml.Length) || reader.CurrentState.Options.AllowMultipleValues);
+                return value;
+            }
+            finally
             {
-                // M5c: a re-read of a node (Core) or of an element (its document's schema).
-                readerOptions.Schema = kind;
+                mergedBuffer?.Dispose();
             }
-
-            YamlReaderState readerState = CreateReadState(ref readerOptions, reread);
-            var reader = new Utf8YamlReader(utf8Yaml, isFinalBlock: true, readerState);
-
-            ReadStack state = default;
-            state.Initialize(yamlTypeInfo);
-
-            TValue? value = yamlTypeInfo.Deserialize(ref reader, ref state);
-
-            // The reader should have thrown if we have remaining bytes, unless AllowMultipleValues is true.
-            Debug.Assert(reader.BytesConsumed == (actualByteCount ?? utf8Yaml.Length) || reader.CurrentState.Options.AllowMultipleValues);
-            return value;
         }
 
         internal static object? ReadFromSpanAsObject(ReadOnlySpan<byte> utf8Yaml, YamlTypeInfo yamlTypeInfo, int? actualByteCount = null, YamlSchemaKind? schema = null, YamlRereadComments? reread = null)
         {
             Debug.Assert(yamlTypeInfo.IsConfigured);
 
-            if (yamlTypeInfo.Options.ResolveMergeKeys && RewriteMergeKeys(utf8Yaml.Slice(0, actualByteCount ?? utf8Yaml.Length), yamlTypeInfo.Options, schema, reread) is byte[] merged)
+            PooledByteBufferWriter? mergedBuffer = null;
+            try
             {
-                // The merged text is the writer's: it has no JSON comments, and its '//' is text.
-                utf8Yaml = merged;
-                actualByteCount = null;
-                reread = YamlRereadComments.None;
-            }
+                if (yamlTypeInfo.Options.ResolveMergeKeys && RewriteMergeKeysToBuffer(utf8Yaml.Slice(0, actualByteCount ?? utf8Yaml.Length), yamlTypeInfo.Options, schema, reread) is PooledByteBufferWriter merged)
+                {
+                    // The merged text is the writer's: it has no JSON comments, and its '//' is text.
+                    mergedBuffer = merged;
+                    utf8Yaml = merged.WrittenSpan;
+                    actualByteCount = null;
+                    reread = YamlRereadComments.None;
+                }
 
-            YamlReaderOptions readerOptions = yamlTypeInfo.Options.GetReaderOptions();
-            if (schema is YamlSchemaKind kind)
+                YamlReaderOptions readerOptions = yamlTypeInfo.Options.GetReaderOptions();
+                if (schema is YamlSchemaKind kind)
+                {
+                    // M5c: a re-read of a node (Core) or of an element (its document's schema).
+                    readerOptions.Schema = kind;
+                }
+
+                YamlReaderState readerState = CreateReadState(ref readerOptions, reread);
+                var reader = new Utf8YamlReader(utf8Yaml, isFinalBlock: true, readerState);
+
+                ReadStack state = default;
+                state.Initialize(yamlTypeInfo);
+
+                object? value = yamlTypeInfo.DeserializeAsObject(ref reader, ref state);
+
+                // The reader should have thrown if we have remaining bytes, unless AllowMultipleValues is true.
+                Debug.Assert(reader.BytesConsumed == (actualByteCount ?? utf8Yaml.Length) || reader.CurrentState.Options.AllowMultipleValues);
+                return value;
+            }
+            finally
             {
-                // M5c: a re-read of a node (Core) or of an element (its document's schema).
-                readerOptions.Schema = kind;
+                mergedBuffer?.Dispose();
             }
-
-            YamlReaderState readerState = CreateReadState(ref readerOptions, reread);
-            var reader = new Utf8YamlReader(utf8Yaml, isFinalBlock: true, readerState);
-
-            ReadStack state = default;
-            state.Initialize(yamlTypeInfo);
-
-            object? value = yamlTypeInfo.DeserializeAsObject(ref reader, ref state);
-
-            // The reader should have thrown if we have remaining bytes, unless AllowMultipleValues is true.
-            Debug.Assert(reader.BytesConsumed == (actualByteCount ?? utf8Yaml.Length) || reader.CurrentState.Options.AllowMultipleValues);
-            return value;
         }
 
         /// <summary>
@@ -232,14 +250,14 @@ namespace System.Text.Yaml
                 yaml: new YamlParseState { Flags = YamlParseFlags.ScopedValue });
         }
 
-        internal static byte[]? RewriteMergeKeys(ReadOnlySpan<byte> utf8Yaml, YamlSerializerOptions options, YamlSchemaKind? schema = null, YamlRereadComments? reread = null)
+        internal static PooledByteBufferWriter? RewriteMergeKeysToBuffer(ReadOnlySpan<byte> utf8Yaml, YamlSerializerOptions options, YamlSchemaKind? schema = null, YamlRereadComments? reread = null)
         {
             if (utf8Yaml.IndexOf("<<"u8) < 0)
             {
                 return null;
             }
 
-            return YamlDocument.RewriteMergeKeys(utf8Yaml.ToArray(), new YamlDocumentOptions
+            return YamlDocument.RewriteMergeKeysToBuffer(utf8Yaml, new YamlDocumentOptions
             {
                 MaxDepth = options.EffectiveMaxDepth,
                 MaxAliasExpansion = options.MaxAliasExpansion,
@@ -253,6 +271,12 @@ namespace System.Text.Yaml
                 Schema = schema ?? options.Schema,
                 AcceptLenientScalars = options.AcceptLenientScalars,
             }, options.DuplicateKeyHandling);
+        }
+
+        internal static byte[]? RewriteMergeKeys(ReadOnlySpan<byte> utf8Yaml, YamlSerializerOptions options, YamlSchemaKind? schema = null, YamlRereadComments? reread = null)
+        {
+            using PooledByteBufferWriter? buffer = RewriteMergeKeysToBuffer(utf8Yaml, options, schema, reread);
+            return buffer?.WrittenSpan.ToArray();
         }
     }
 }

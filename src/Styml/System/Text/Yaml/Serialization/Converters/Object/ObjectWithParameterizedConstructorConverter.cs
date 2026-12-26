@@ -115,7 +115,16 @@ namespace System.Text.Yaml.Serialization.Converters
                             YamlSerializer.CreateExtensionDataProperty(obj, yamlPropertyInfo, options);
                         }
 
-                        ReadPropertyValue(obj, ref state, ref tempReader, yamlPropertyInfo, useExtensionProperty);
+                        try
+                        {
+                            ReadPropertyValue(obj, ref state, ref tempReader, yamlPropertyInfo, useExtensionProperty);
+                        }
+                        catch
+                        {
+                            // Propagate the replayed property's reader position to ReadCore's exception handler.
+                            reader = tempReader;
+                            throw;
+                        }
                     }
 
                     FoundProperty[] toReturn = argumentState.FoundProperties!;

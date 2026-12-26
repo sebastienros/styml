@@ -805,7 +805,7 @@ namespace System.Text.Yaml
         /// </exception>
         public void WriteStartArray(YamlEncodedText propertyName)
         {
-            WriteStartHelper(propertyName.EncodedUtf8Bytes, YamlConstants.OpenBracket);
+            WriteStartHelper(propertyName.EncodedUtf8Bytes, YamlConstants.OpenBracket, propertyName.BlockKeyScan);
             _tokenType = YamlTokenType.StartArray;
         }
 
@@ -819,17 +819,17 @@ namespace System.Text.Yaml
         /// </exception>
         public void WriteStartObject(YamlEncodedText propertyName)
         {
-            WriteStartHelper(propertyName.EncodedUtf8Bytes, YamlConstants.OpenBrace);
+            WriteStartHelper(propertyName.EncodedUtf8Bytes, YamlConstants.OpenBrace, propertyName.BlockKeyScan);
             _tokenType = YamlTokenType.StartObject;
         }
 
-        private void WriteStartHelper(ReadOnlySpan<byte> utf8PropertyName, byte token)
+        private void WriteStartHelper(ReadOnlySpan<byte> utf8PropertyName, byte token, YamlWriterHelper.BlockScan blockKeyScan = YamlWriterHelper.BlockScan.Unknown)
         {
             Debug.Assert(utf8PropertyName.Length <= YamlConstants.MaxUnescapedTokenSize);
 
             ValidateDepth();
 
-            WriteStartByOptions(utf8PropertyName, token);
+            WriteStartByOptions(utf8PropertyName, token, blockKeyScan);
 
             _currentDepth &= YamlConstants.RemoveFlagsBitMask;
             _currentDepth++;
@@ -901,7 +901,7 @@ namespace System.Text.Yaml
             }
         }
 
-        private void WriteStartByOptions(ReadOnlySpan<byte> utf8PropertyName, byte token)
+        private void WriteStartByOptions(ReadOnlySpan<byte> utf8PropertyName, byte token, YamlWriterHelper.BlockScan blockKeyScan = YamlWriterHelper.BlockScan.Unknown)
         {
             ValidateWritingProperty(token);
 
@@ -915,7 +915,7 @@ namespace System.Text.Yaml
             }
             else
             {
-                WriteStartBlock(utf8PropertyName, token);
+                WriteStartBlock(utf8PropertyName, token, blockKeyScan);
             }
         }
 

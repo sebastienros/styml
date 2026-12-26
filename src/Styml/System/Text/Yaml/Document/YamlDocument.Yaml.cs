@@ -88,12 +88,28 @@ namespace System.Text.Yaml
                 int needed = checked(DecodedLength + maxLength);
                 if (Decoded is null || Decoded.Length < needed)
                 {
-                    byte[] grown = new byte[Math.Max(needed, Math.Max(256, (Decoded?.Length ?? 0) * 2))];
-                    Decoded?.AsSpan(0, DecodedLength).CopyTo(grown);
+                    byte[] grown = ArrayPool<byte>.Shared.Rent(Math.Max(needed, Math.Max(256, (Decoded?.Length ?? 0) * 2)));
+                    if (Decoded is not null)
+                    {
+                        Decoded.AsSpan(0, DecodedLength).CopyTo(grown);
+                        Decoded.AsSpan(0, DecodedLength).Clear();
+                        ArrayPool<byte>.Shared.Return(Decoded);
+                    }
                     Decoded = grown;
                 }
 
                 return Decoded.AsSpan(DecodedLength, maxLength);
+            }
+
+            internal void ReturnDecoded()
+            {
+                byte[]? decoded = Decoded;
+                if (decoded is not null)
+                {
+                    decoded.AsSpan(0, DecodedLength).Clear();
+                    Decoded = null;
+                    ArrayPool<byte>.Shared.Return(decoded);
+                }
             }
 
             internal bool TryGet(int row, out NodeInfo info)
@@ -235,6 +251,7 @@ namespace System.Text.Yaml
             combinedRented = null;
             if (tables is null || tables.DecodedLength == 0)
             {
+                tables?.ReturnDecoded();
                 return utf8Yaml;
             }
 
@@ -244,7 +261,7 @@ namespace System.Text.Yaml
             byte[] combined = rent ? ArrayPool<byte>.Shared.Rent(total) : new byte[total];
             utf8Yaml.Span.CopyTo(combined);
             tables.Decoded.AsSpan(0, tables.DecodedLength).CopyTo(combined.AsSpan(utf8Yaml.Length));
-            tables.Decoded = null;
+            tables.ReturnDecoded();
             if (rent)
             {
                 combinedRented = combined;
@@ -252,6 +269,78 @@ namespace System.Text.Yaml
             }
 
             return combined.AsMemory(0, total);
+        }
+
+        /// <summary>O(1) stack of open container start-row indices during <see cref="ParseYaml"/>.</summary>
+        private unsafe struct StartRowStack
+        {
+            private const int InlineCapacity = 64;
+            private fixed int _inline[InlineCapacity];
+            private int[]? _rented;
+            private int _top;
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Push(int rowIndex)
+            {
+                int[]? rented = _rented;
+                if (rented is null)
+                {
+                    if ((uint)_top < InlineCapacity)
+                    {
+                        _inline[_top++] = rowIndex;
+                        return;
+                    }
+
+                    rented = Grow();
+                }
+                else if ((uint)_top >= (uint)rented.Length)
+                {
+                    rented = Grow();
+                }
+
+                rented[_top++] = rowIndex;
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public int Pop()
+            {
+                Debug.Assert(_top > 0);
+                int index = --_top;
+                int[]? rented = _rented;
+                return rented is null ? _inline[index] : rented[index];
+            }
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private int[] Grow()
+            {
+                int[]? current = _rented;
+                int newSize = current is null ? InlineCapacity * 2 : current.Length * 2;
+                int[] grown = ArrayPool<int>.Shared.Rent(newSize);
+                if (current is null)
+                {
+                    fixed (int* src = _inline)
+                    {
+                        new ReadOnlySpan<int>(src, _top).CopyTo(grown);
+                    }
+                }
+                else
+                {
+                    current.AsSpan(0, _top).CopyTo(grown);
+                    ArrayPool<int>.Shared.Return(current);
+                }
+
+                _rented = grown;
+                return grown;
+            }
+
+            public void Dispose()
+            {
+                if (_rented is not null)
+                {
+                    ArrayPool<int>.Shared.Return(_rented);
+                    _rented = null;
+                }
+            }
         }
 
         /// <summary>The counters the JSON-shaped loop hands to the full loop at the first YAML-only token.</summary>
@@ -283,138 +372,155 @@ namespace System.Text.Yaml
             int lastEnd = 0;
 
             var reader = new Utf8YamlReader(utf8YamlSpan, isFinalBlock: true, new YamlReaderState(options: readerOptions));
+            var startRows = default(StartRowStack);
 
-            if (readerOptions.CommentHandling == YamlCommentHandling.Allow && !readerOptions.YamlCommentsOnly)
+            try
             {
-                // Comments are kept: the full loop reads every token, so that this loop stays as it is for the others.
-                if (reader.Read())
+                if (readerOptions.CommentHandling == YamlCommentHandling.Allow && !readerOptions.YamlCommentsOnly)
                 {
-                    var state = default(YamlLoopState);
-                    Dictionary<string, int>? anchors = null;
-                    var comments = new CommentCollector();
-                    ParseYamlFull(utf8YamlSpan, ref reader, ref database, ref stack, ref tables, ref state, ref anchors, baseOffset: 0, comments: comments);
-                    comments.Complete(ref tables, database.Length);
+                    // Comments are kept: the full loop reads every token, so that this loop stays as it is for the others.
+                    if (reader.Read())
+                    {
+                        var state = default(YamlLoopState);
+                        Dictionary<string, int>? anchors = null;
+                        var comments = new CommentCollector();
+                        ParseYamlFull(utf8YamlSpan, ref reader, ref database, ref stack, ref startRows, ref tables, ref state, ref anchors, baseOffset: 0, comments: comments);
+                        comments.Complete(ref tables, database.Length);
+                    }
+
+                    ThrowIfNoYamlValue(ref reader, database.Length);
+                    database.CompleteAllocations();
+                    return;
+                }
+
+                while (reader.Read())
+                {
+                    YamlTokenType tokenType = reader.TokenType;
+                    if (tokenType == YamlTokenType.Comment)
+                    {
+                        continue;
+                    }
+
+                    if (!reader.Anchor.IsEmpty || !reader.Tag.IsEmpty || tokenType == YamlTokenType.Alias
+                        || (tokenType == YamlTokenType.StartObject && reader.IsFlow && reader.ValueSpan.IsEmpty)
+                        || (tokenType == YamlTokenType.PropertyName && reader.KeyKind is YamlKeyKind.Complex or YamlKeyKind.Alias)
+                        || (tokenType is >= YamlTokenType.PropertyName and <= YamlTokenType.Null && reader.YamlNeedsProcessing))
+                    {
+                        var state = new YamlLoopState
+                        {
+                            InArray = inArray,
+                            ArrayItemsOrPropertyCount = arrayItemsOrPropertyCount,
+                            NumberOfRowsForMembers = numberOfRowsForMembers,
+                            NumberOfRowsForValues = numberOfRowsForValues,
+                            LastEnd = lastEnd,
+                        };
+                        Dictionary<string, int>? anchors = null;
+                        ParseYamlFull(utf8YamlSpan, ref reader, ref database, ref stack, ref startRows, ref tables, ref state, ref anchors, baseOffset: 0, comments: null);
+                        break;
+                    }
+
+                    Debug.Assert(reader.TokenStartIndex <= int.MaxValue);
+                    int tokenStart = (int)reader.TokenStartIndex;
+
+                    if (tokenType == YamlTokenType.StartObject)
+                    {
+                        if (inArray)
+                        {
+                            arrayItemsOrPropertyCount++;
+                        }
+
+                        numberOfRowsForValues++;
+                        startRows.Push(database.Length);
+                        database.Append(tokenType, tokenStart, DbRow.UnknownSize, scalarFlags: 0, hasNodeInfo: false);
+                        stack.Push(new StackRow(arrayItemsOrPropertyCount, numberOfRowsForMembers + 1));
+                        arrayItemsOrPropertyCount = 0;
+                        numberOfRowsForMembers = 0;
+                        lastEnd = tokenStart + reader.ValueSpan.Length;
+                    }
+                    else if (tokenType == YamlTokenType.EndObject)
+                    {
+                        int rowIndexOfStart = startRows.Pop();
+                        Debug.Assert(database.Get(rowIndexOfStart).TokenType == YamlTokenType.StartObject && database.Get(rowIndexOfStart).IsUnknownSize);
+
+                        numberOfRowsForValues++;
+                        numberOfRowsForMembers++;
+                        database.SetLength(rowIndexOfStart, arrayItemsOrPropertyCount);
+
+                        int newRowIndex = database.Length;
+                        AppendEnd(ref database, ref reader, tokenType, tokenStart, ref lastEnd);
+                        database.SetNumberOfRows(rowIndexOfStart, numberOfRowsForMembers);
+                        database.SetNumberOfRows(newRowIndex, numberOfRowsForMembers);
+
+                        StackRow row = stack.Pop();
+                        arrayItemsOrPropertyCount = row.SizeOrLength;
+                        numberOfRowsForMembers += row.NumberOfRows;
+                    }
+                    else if (tokenType == YamlTokenType.StartArray)
+                    {
+                        if (inArray)
+                        {
+                            arrayItemsOrPropertyCount++;
+                        }
+
+                        numberOfRowsForMembers++;
+                        startRows.Push(database.Length);
+                        database.Append(tokenType, tokenStart, DbRow.UnknownSize, scalarFlags: 0, hasNodeInfo: false);
+                        stack.Push(new StackRow(arrayItemsOrPropertyCount, numberOfRowsForValues + 1));
+                        arrayItemsOrPropertyCount = 0;
+                        numberOfRowsForValues = 0;
+                        lastEnd = tokenStart + reader.ValueSpan.Length;
+                    }
+                    else if (tokenType == YamlTokenType.EndArray)
+                    {
+                        int rowIndexOfStart = startRows.Pop();
+                        Debug.Assert(database.Get(rowIndexOfStart).TokenType == YamlTokenType.StartArray && database.Get(rowIndexOfStart).IsUnknownSize);
+
+                        numberOfRowsForValues++;
+                        numberOfRowsForMembers++;
+                        database.SetLength(rowIndexOfStart, arrayItemsOrPropertyCount);
+                        database.SetNumberOfRows(rowIndexOfStart, numberOfRowsForValues);
+                        if (arrayItemsOrPropertyCount + 1 != numberOfRowsForValues)
+                        {
+                            database.SetHasComplexChildren(rowIndexOfStart);
+                        }
+
+                        int newRowIndex = database.Length;
+                        AppendEnd(ref database, ref reader, tokenType, tokenStart, ref lastEnd);
+                        database.SetNumberOfRows(newRowIndex, numberOfRowsForValues);
+
+                        StackRow row = stack.Pop();
+                        arrayItemsOrPropertyCount = row.SizeOrLength;
+                        numberOfRowsForValues += row.NumberOfRows;
+                    }
+                    else
+                    {
+                        Debug.Assert(tokenType is >= YamlTokenType.PropertyName and <= YamlTokenType.Null);
+                        Debug.Assert(tokenType != YamlTokenType.PropertyName || !inArray);
+                        numberOfRowsForValues++;
+                        numberOfRowsForMembers++;
+                        if (inArray || tokenType == YamlTokenType.PropertyName)
+                        {
+                            arrayItemsOrPropertyCount++;
+                        }
+
+                        AppendSimpleScalar(utf8YamlSpan, ref database, ref reader, ref tables, tokenType, tokenStart, ref lastEnd);
+                    }
+
+                    inArray = reader.IsInArray;
                 }
 
                 ThrowIfNoYamlValue(ref reader, database.Length);
                 database.CompleteAllocations();
-                return;
             }
-
-            while (reader.Read())
+            catch
             {
-                YamlTokenType tokenType = reader.TokenType;
-                if (tokenType == YamlTokenType.Comment)
-                {
-                    continue;
-                }
-
-                if (!reader.Anchor.IsEmpty || !reader.Tag.IsEmpty || tokenType == YamlTokenType.Alias
-                    || (tokenType == YamlTokenType.StartObject && reader.IsFlow && reader.ValueSpan.IsEmpty)
-                    || (tokenType == YamlTokenType.PropertyName && reader.KeyKind is YamlKeyKind.Complex or YamlKeyKind.Alias)
-                    || (tokenType is >= YamlTokenType.PropertyName and <= YamlTokenType.Null && reader.YamlNeedsProcessing))
-                {
-                    var state = new YamlLoopState
-                    {
-                        InArray = inArray,
-                        ArrayItemsOrPropertyCount = arrayItemsOrPropertyCount,
-                        NumberOfRowsForMembers = numberOfRowsForMembers,
-                        NumberOfRowsForValues = numberOfRowsForValues,
-                        LastEnd = lastEnd,
-                    };
-                    Dictionary<string, int>? anchors = null;
-                    ParseYamlFull(utf8YamlSpan, ref reader, ref database, ref stack, ref tables, ref state, ref anchors, baseOffset: 0, comments: null);
-                    break;
-                }
-
-                Debug.Assert(reader.TokenStartIndex <= int.MaxValue);
-                int tokenStart = (int)reader.TokenStartIndex;
-
-                if (tokenType == YamlTokenType.StartObject)
-                {
-                    if (inArray)
-                    {
-                        arrayItemsOrPropertyCount++;
-                    }
-
-                    numberOfRowsForValues++;
-                    database.Append(tokenType, tokenStart, DbRow.UnknownSize, scalarFlags: 0, hasNodeInfo: false);
-                    stack.Push(new StackRow(arrayItemsOrPropertyCount, numberOfRowsForMembers + 1));
-                    arrayItemsOrPropertyCount = 0;
-                    numberOfRowsForMembers = 0;
-                    lastEnd = tokenStart + reader.ValueSpan.Length;
-                }
-                else if (tokenType == YamlTokenType.EndObject)
-                {
-                    int rowIndexOfStart = database.FindIndexOfFirstUnsetSizeOrLength(YamlTokenType.StartObject);
-
-                    numberOfRowsForValues++;
-                    numberOfRowsForMembers++;
-                    database.SetLength(rowIndexOfStart, arrayItemsOrPropertyCount);
-
-                    int newRowIndex = database.Length;
-                    AppendEnd(ref database, ref reader, tokenType, tokenStart, ref lastEnd);
-                    database.SetNumberOfRows(rowIndexOfStart, numberOfRowsForMembers);
-                    database.SetNumberOfRows(newRowIndex, numberOfRowsForMembers);
-
-                    StackRow row = stack.Pop();
-                    arrayItemsOrPropertyCount = row.SizeOrLength;
-                    numberOfRowsForMembers += row.NumberOfRows;
-                }
-                else if (tokenType == YamlTokenType.StartArray)
-                {
-                    if (inArray)
-                    {
-                        arrayItemsOrPropertyCount++;
-                    }
-
-                    numberOfRowsForMembers++;
-                    database.Append(tokenType, tokenStart, DbRow.UnknownSize, scalarFlags: 0, hasNodeInfo: false);
-                    stack.Push(new StackRow(arrayItemsOrPropertyCount, numberOfRowsForValues + 1));
-                    arrayItemsOrPropertyCount = 0;
-                    numberOfRowsForValues = 0;
-                    lastEnd = tokenStart + reader.ValueSpan.Length;
-                }
-                else if (tokenType == YamlTokenType.EndArray)
-                {
-                    int rowIndexOfStart = database.FindIndexOfFirstUnsetSizeOrLength(YamlTokenType.StartArray);
-
-                    numberOfRowsForValues++;
-                    numberOfRowsForMembers++;
-                    database.SetLength(rowIndexOfStart, arrayItemsOrPropertyCount);
-                    database.SetNumberOfRows(rowIndexOfStart, numberOfRowsForValues);
-                    if (arrayItemsOrPropertyCount + 1 != numberOfRowsForValues)
-                    {
-                        database.SetHasComplexChildren(rowIndexOfStart);
-                    }
-
-                    int newRowIndex = database.Length;
-                    AppendEnd(ref database, ref reader, tokenType, tokenStart, ref lastEnd);
-                    database.SetNumberOfRows(newRowIndex, numberOfRowsForValues);
-
-                    StackRow row = stack.Pop();
-                    arrayItemsOrPropertyCount = row.SizeOrLength;
-                    numberOfRowsForValues += row.NumberOfRows;
-                }
-                else
-                {
-                    Debug.Assert(tokenType is >= YamlTokenType.PropertyName and <= YamlTokenType.Null);
-                    Debug.Assert(tokenType != YamlTokenType.PropertyName || !inArray);
-                    numberOfRowsForValues++;
-                    numberOfRowsForMembers++;
-                    if (inArray || tokenType == YamlTokenType.PropertyName)
-                    {
-                        arrayItemsOrPropertyCount++;
-                    }
-
-                    AppendSimpleScalar(utf8YamlSpan, ref database, ref reader, ref tables, tokenType, tokenStart, ref lastEnd);
-                }
-
-                inArray = reader.IsInArray;
+                tables?.ReturnDecoded();
+                throw;
             }
-
-            ThrowIfNoYamlValue(ref reader, database.Length);
-            database.CompleteAllocations();
+            finally
+            {
+                startRows.Dispose();
+            }
         }
 
         // The full loop, from the reader's current token (the first one the JSON-shaped loop does not take) to the end.
@@ -424,6 +530,7 @@ namespace System.Text.Yaml
             ref Utf8YamlReader reader,
             ref MetadataDb database,
             ref StackRowStack stack,
+            ref StartRowStack startRows,
             ref YamlTables? tables,
             ref YamlLoopState state,
             ref Dictionary<string, int>? anchors,
@@ -466,6 +573,7 @@ namespace System.Text.Yaml
 
                     numberOfRowsForValues++;
                     bool flowPair = reader.IsFlow && reader.ValueSpan.IsEmpty;
+                    startRows.Push(rowIndex);
                     database.Append(tokenType, tokenStart, DbRow.UnknownSize, scalarFlags: 0, hasProperties || flowPair);
                     stack.Push(new StackRow(arrayItemsOrPropertyCount, numberOfRowsForMembers + 1));
                     arrayItemsOrPropertyCount = 0;
@@ -482,7 +590,8 @@ namespace System.Text.Yaml
                 }
                 else if (tokenType == YamlTokenType.EndObject)
                 {
-                    int rowIndexOfStart = database.FindIndexOfFirstUnsetSizeOrLength(YamlTokenType.StartObject);
+                    int rowIndexOfStart = startRows.Pop();
+                    Debug.Assert(database.Get(rowIndexOfStart).TokenType == YamlTokenType.StartObject && database.Get(rowIndexOfStart).IsUnknownSize);
 
                     numberOfRowsForValues++;
                     numberOfRowsForMembers++;
@@ -505,6 +614,7 @@ namespace System.Text.Yaml
                     }
 
                     numberOfRowsForMembers++;
+                    startRows.Push(rowIndex);
                     database.Append(tokenType, tokenStart, DbRow.UnknownSize, scalarFlags: 0, hasProperties);
                     stack.Push(new StackRow(arrayItemsOrPropertyCount, numberOfRowsForValues + 1));
                     arrayItemsOrPropertyCount = 0;
@@ -514,7 +624,8 @@ namespace System.Text.Yaml
                 }
                 else if (tokenType == YamlTokenType.EndArray)
                 {
-                    int rowIndexOfStart = database.FindIndexOfFirstUnsetSizeOrLength(YamlTokenType.StartArray);
+                    int rowIndexOfStart = startRows.Pop();
+                    Debug.Assert(database.Get(rowIndexOfStart).TokenType == YamlTokenType.StartArray && database.Get(rowIndexOfStart).IsUnknownSize);
 
                     numberOfRowsForValues++;
                     numberOfRowsForMembers++;
@@ -546,7 +657,7 @@ namespace System.Text.Yaml
                         case YamlKeyKind.Complex:
                         {
                             // M5e: the name row over the key's raw text, then the key node's own rows.
-                            int keyRows = AppendComplexKey(utf8YamlSpan, ref database, ref reader, ref stack, ref tables, ref anchors, tokenStart, ref lastEnd);
+                            int keyRows = AppendComplexKey(utf8YamlSpan, ref database, ref reader, ref stack, ref startRows, ref tables, ref anchors, tokenStart, ref lastEnd);
                             numberOfRowsForValues += keyRows;
                             numberOfRowsForMembers += keyRows;
                             break;
@@ -823,6 +934,7 @@ namespace System.Text.Yaml
             ref MetadataDb database,
             ref Utf8YamlReader reader,
             ref StackRowStack stack,
+            ref StartRowStack startRows,
             ref YamlTables? tables,
             ref Dictionary<string, int>? anchors,
             int tokenStart,
@@ -841,7 +953,7 @@ namespace System.Text.Yaml
             if (keyReader.Read())
             {
                 var state = new YamlLoopState { LastEnd = keyStart };
-                ParseYamlFull(utf8YamlSpan, ref keyReader, ref database, ref stack, ref tables, ref state, ref anchors, baseOffset: keyStart, comments: null);
+                ParseYamlFull(utf8YamlSpan, ref keyReader, ref database, ref stack, ref startRows, ref tables, ref state, ref anchors, baseOffset: keyStart, comments: null);
             }
 
             lastEnd = keyStart + raw.Length;

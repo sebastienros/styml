@@ -40,6 +40,17 @@ namespace System.Text.Yaml
         private int _yamlPendingEnd;
         private YamlCursor _yamlPendingNext;
 
+        // Single-span fast caches (never part of YamlReaderState; _consumed stays exact so resuming from CurrentState
+        // is unaffected).
+        // 1. Cached first key of an implicit block mapping emitted as StartObject (stored as pos + 1; 0 = none).
+        private int _yamlPendingKeyAtPlusOne;
+        private int _yamlPendingKeyLength;
+        private int _yamlPendingKeyColonPos;
+        // 2. Next-line content position already found while checking that a single-line plain scalar ended.
+        private int _yamlScanHintFromPosPlusOne;
+        private YamlCursor _yamlScanHintCursor;
+        private YamlScan _yamlScanHintScan;
+
         /// <summary>
         /// Gets the presentation style of the current scalar or mapping key token, or <see cref="YamlScalarStyle.None"/>
         /// for other tokens.
@@ -345,9 +356,45 @@ namespace System.Text.Yaml
                 return YamlReadMultiSegment();
             }
 
-            // The span path keeps the body of M3d as it was, rather than calling YamlReadAttempt: in the dll swap of
-            // M3c gate 3, calling it read workflow-m.yaml 2.5 to 4.4% slower, with the same inlining decisions.
-            // A change to this body must be made to YamlReadAttempt too.
+            if (!IsLastSpan || YamlAllowComments)
+            {
+                return ReadYamlWithRollback();
+            }
+
+            YamlResetTokenFields();
+
+            YamlStep step = YamlReadCore();
+            if (step == YamlStep.Token)
+            {
+                if ((_yamlAnchorLength != 0 || _yamlIsComplexKey) && _readerOptions.RecordAnchors)
+                {
+                    YamlRecordAnchorsSlow();
+                }
+
+                return true;
+            }
+
+            Debug.Assert(step == YamlStep.EndOfInput);
+            return false;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void YamlRecordAnchorsSlow()
+        {
+            if (_yamlAnchorLength != 0)
+            {
+                YamlRecordAnchor();
+            }
+
+            if (_yamlIsComplexKey)
+            {
+                YamlRecordKeyAnchors();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool ReadYamlWithRollback()
+        {
             int consumed = _consumed;
             long lineNumber = _lineNumber;
             long bytePositionInLine = _bytePositionInLine;
@@ -363,14 +410,9 @@ namespace System.Text.Yaml
             YamlStep step = YamlReadCore();
             if (step == YamlStep.Token)
             {
-                if (_yamlAnchorLength != 0 && _readerOptions.RecordAnchors)
+                if ((_yamlAnchorLength != 0 || _yamlIsComplexKey) && _readerOptions.RecordAnchors)
                 {
-                    YamlRecordAnchor();
-                }
-
-                if (_yamlIsComplexKey && _readerOptions.RecordAnchors)
-                {
-                    YamlRecordKeyAnchors();
+                    YamlRecordAnchorsSlow();
                 }
 
                 return true;
@@ -1023,6 +1065,13 @@ namespace System.Text.Yaml
         /// <returns>False when the buffer ends and more data could follow.</returns>
         private readonly bool YamlScanToContent(ref YamlCursor c, out YamlScan s, bool stopAtComment, bool jsonComments = false)
         {
+            if (_yamlScanHintFromPosPlusOne == c.Pos + 1 && !stopAtComment && !jsonComments)
+            {
+                c = _yamlScanHintCursor;
+                s = _yamlScanHintScan;
+                return true;
+            }
+
             s = default;
             ReadOnlySpan<byte> buffer = _buffer;
 
@@ -1050,11 +1099,12 @@ namespace System.Text.Yaml
                 byte b = buffer[c.Pos];
                 if (b == (byte)' ')
                 {
-                    c.Pos++;
-                    c.Column++;
+                    int spaces = YamlReaderHelper.CountSpaces(buffer, c.Pos);
+                    c.Pos += spaces;
+                    c.Column += spaces;
                     if (inIndent)
                     {
-                        indent++;
+                        indent += spaces;
                     }
                     moved = true;
                     continue;

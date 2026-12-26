@@ -76,6 +76,258 @@ namespace System.Text.Yaml
             }
         }
 
+        private enum YamlPlainLineResult : byte
+        {
+            NeedMoreData,
+            LineBreak,
+            Ended,
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static int YamlTrimBlanksEnd(ReadOnlySpan<byte> buffer, int start, int end)
+        {
+            while (end > start && YamlIsBlank(buffer[end - 1]))
+            {
+                end--;
+            }
+            return end;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void YamlUpdatePlainLast(ReadOnlySpan<byte> buffer, int lineStartPos, long lineStartCol, long line, int cur, ref YamlCursor last)
+        {
+            int trimmed = YamlTrimBlanksEnd(buffer, lineStartPos, cur);
+            if (trimmed > lineStartPos)
+            {
+                last = new YamlCursor { Pos = trimmed, Line = line, Column = lineStartCol + (trimmed - lineStartPos) };
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private readonly YamlPlainLineResult YamlScanPlainLineFast(ref YamlCursor p, ref YamlCursor last, bool flow, out YamlPlainEnd end)
+        {
+            ReadOnlySpan<byte> buffer = _buffer;
+            int lineStartPos = p.Pos;
+            long lineStartCol = p.Column;
+            int cur = lineStartPos;
+
+            while (true)
+            {
+                if (cur >= buffer.Length)
+                {
+                    if (!IsLastSpan)
+                    {
+                        end = default;
+                        return YamlPlainLineResult.NeedMoreData;
+                    }
+                    YamlUpdatePlainLast(buffer, lineStartPos, lineStartCol, p.Line, cur, ref last);
+                    end = YamlPlainEnd.EndOfInput;
+                    return YamlPlainLineResult.Ended;
+                }
+
+                ReadOnlySpan<byte> rem = buffer.Slice(cur);
+                int rel = flow ? YamlReaderHelper.IndexOfFlowPlainStop(rem) : YamlReaderHelper.IndexOfBlockPlainStop(rem);
+                if (rel < 0)
+                {
+                    cur = buffer.Length;
+                    continue;
+                }
+
+                cur += rel;
+                byte b = buffer[cur];
+                if (b == (byte)':')
+                {
+                    int next = YamlPeek(cur + 1);
+                    if (next == -2)
+                    {
+                        end = default;
+                        return YamlPlainLineResult.NeedMoreData;
+                    }
+                    if (next == -1 || YamlIsWhiteSpaceOrBreak((byte)next) || (flow && YamlIsFlowIndicator((byte)next)))
+                    {
+                        YamlUpdatePlainLast(buffer, lineStartPos, lineStartCol, p.Line, cur, ref last);
+                        end = YamlPlainEnd.KeyColon;
+                        return YamlPlainLineResult.Ended;
+                    }
+                    cur++;
+                    continue;
+                }
+
+                if (b == (byte)'#')
+                {
+                    if (cur > lineStartPos && YamlIsBlank(buffer[cur - 1]))
+                    {
+                        YamlUpdatePlainLast(buffer, lineStartPos, lineStartCol, p.Line, cur, ref last);
+                        end = YamlPlainEnd.Comment;
+                        return YamlPlainLineResult.Ended;
+                    }
+                    cur++;
+                    continue;
+                }
+
+                if (YamlIsBreak(b))
+                {
+                    YamlUpdatePlainLast(buffer, lineStartPos, lineStartCol, p.Line, cur, ref last);
+                    p = new YamlCursor { Pos = cur, Line = p.Line, Column = lineStartCol + (cur - lineStartPos) };
+                    end = default;
+                    return YamlPlainLineResult.LineBreak;
+                }
+
+                // Flow indicator (',', '[', ']', '{', '}').
+                Debug.Assert(flow && YamlIsFlowIndicator(b));
+                YamlUpdatePlainLast(buffer, lineStartPos, lineStartCol, p.Line, cur, ref last);
+                end = YamlPlainEnd.FlowIndicator;
+                return YamlPlainLineResult.Ended;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private readonly YamlPlainLineResult YamlScanPlainLineWithJsonComments(ref YamlCursor p, ref YamlCursor last, bool flow, out YamlPlainEnd end)
+        {
+            ReadOnlySpan<byte> buffer = _buffer;
+            while (true)
+            {
+                if (p.Pos >= buffer.Length)
+                {
+                    if (!IsLastSpan)
+                    {
+                        end = default;
+                        return YamlPlainLineResult.NeedMoreData;
+                    }
+                    end = YamlPlainEnd.EndOfInput;
+                    return YamlPlainLineResult.Ended;
+                }
+
+                byte b = buffer[p.Pos];
+                if (b == (byte)':')
+                {
+                    int next = YamlPeek(p.Pos + 1);
+                    if (next == -2)
+                    {
+                        end = default;
+                        return YamlPlainLineResult.NeedMoreData;
+                    }
+                    if (next == -1 || YamlIsWhiteSpaceOrBreak((byte)next) || (flow && YamlIsFlowIndicator((byte)next)))
+                    {
+                        end = YamlPlainEnd.KeyColon;
+                        return YamlPlainLineResult.Ended;
+                    }
+                    p.Pos++;
+                    p.Column++;
+                    last = p;
+                    continue;
+                }
+
+                if (YamlIsBlank(b))
+                {
+                    p.Pos++;
+                    p.Column++;
+                    if (p.Pos < buffer.Length)
+                    {
+                        byte afterBlank = buffer[p.Pos];
+                        if (afterBlank == (byte)'#')
+                        {
+                            end = YamlPlainEnd.Comment;
+                            return YamlPlainLineResult.Ended;
+                        }
+
+                        if (afterBlank == (byte)'/')
+                        {
+                            // As '#': after white space, '//' or '/*' starts a comment and ends the scalar.
+                            int kind = YamlJsonCommentAt(p.Pos);
+                            if (kind == -2)
+                            {
+                                end = default;
+                                return YamlPlainLineResult.NeedMoreData;
+                            }
+                            if (kind != 0)
+                            {
+                                end = YamlPlainEnd.Comment;
+                                return YamlPlainLineResult.Ended;
+                            }
+                        }
+                    }
+                    continue;
+                }
+
+                if (YamlIsBreak(b))
+                {
+                    end = default;
+                    return YamlPlainLineResult.LineBreak;
+                }
+
+                if (flow && YamlIsFlowIndicator(b))
+                {
+                    end = YamlPlainEnd.FlowIndicator;
+                    return YamlPlainLineResult.Ended;
+                }
+
+                p.Pos++;
+                p.Column++;
+                last = p;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private readonly bool YamlScanPlainInterLine(ref YamlCursor q, out bool atEnd, out int indent, out bool tabInIndent)
+        {
+            ReadOnlySpan<byte> buffer = _buffer;
+            indent = 0;
+            bool inIndent = true;
+            tabInIndent = false;
+            while (true)
+            {
+                if (q.Pos >= buffer.Length)
+                {
+                    if (!IsLastSpan)
+                    {
+                        atEnd = false;
+                        return false;
+                    }
+                    atEnd = true;
+                    return true;
+                }
+
+                byte b = buffer[q.Pos];
+                if (YamlIsBreak(b))
+                {
+                    if (!YamlAdvanceBreak(ref q))
+                    {
+                        atEnd = false;
+                        return false;
+                    }
+                    indent = 0;
+                    inIndent = true;
+                    tabInIndent = false;
+                    continue;
+                }
+                if (b == (byte)' ')
+                {
+                    int spaces = YamlReaderHelper.CountSpaces(buffer, q.Pos);
+                    q.Pos += spaces;
+                    q.Column += spaces;
+                    if (inIndent)
+                    {
+                        indent += spaces;
+                    }
+                    continue;
+                }
+                if (b == (byte)'\t')
+                {
+                    q.Pos++;
+                    q.Column++;
+                    if (inIndent)
+                    {
+                        tabInIndent = true;
+                    }
+                    inIndent = false;
+                    continue;
+                }
+                atEnd = false;
+                return true;
+            }
+        }
+
         /// <summary>
         /// Scans a plain scalar starting at <paramref name="c"/>. On success <paramref name="c"/> is right after the
         /// scalar's last non-blank byte, and <paramref name="end"/> says what stopped it.
@@ -92,88 +344,20 @@ namespace System.Text.Yaml
             while (true)
             {
                 // Within one line.
-                while (true)
+                YamlPlainLineResult lineResult = jsonComments
+                    ? YamlScanPlainLineWithJsonComments(ref p, ref last, flow, out end)
+                    : YamlScanPlainLineFast(ref p, ref last, flow, out end);
+
+                if (lineResult == YamlPlainLineResult.NeedMoreData)
                 {
-                    if (p.Pos >= buffer.Length)
-                    {
-                        if (!IsLastSpan)
-                        {
-                            length = 0;
-                            end = default;
-                            return false;
-                        }
-                        end = YamlPlainEnd.EndOfInput;
-                        goto Done;
-                    }
+                    length = 0;
+                    end = default;
+                    return false;
+                }
 
-                    byte b = buffer[p.Pos];
-                    if (b == (byte)':')
-                    {
-                        int next = YamlPeek(p.Pos + 1);
-                        if (next == -2)
-                        {
-                            length = 0;
-                            end = default;
-                            return false;
-                        }
-                        if (next == -1 || YamlIsWhiteSpaceOrBreak((byte)next) || (flow && YamlIsFlowIndicator((byte)next)))
-                        {
-                            end = YamlPlainEnd.KeyColon;
-                            goto Done;
-                        }
-                        p.Pos++;
-                        p.Column++;
-                        last = p;
-                        continue;
-                    }
-
-                    if (YamlIsBlank(b))
-                    {
-                        p.Pos++;
-                        p.Column++;
-                        if (p.Pos < buffer.Length)
-                        {
-                            byte afterBlank = buffer[p.Pos];
-                            if (afterBlank == (byte)'#')
-                            {
-                                end = YamlPlainEnd.Comment;
-                                goto Done;
-                            }
-
-                            if (afterBlank == (byte)'/' && jsonComments)
-                            {
-                                // As '#': after white space, '//' or '/*' starts a comment and ends the scalar.
-                                int kind = YamlJsonCommentAt(p.Pos);
-                                if (kind == -2)
-                                {
-                                    length = 0;
-                                    end = default;
-                                    return false;
-                                }
-                                if (kind != 0)
-                                {
-                                    end = YamlPlainEnd.Comment;
-                                    goto Done;
-                                }
-                            }
-                        }
-                        continue;
-                    }
-
-                    if (YamlIsBreak(b))
-                    {
-                        break;
-                    }
-
-                    if (flow && YamlIsFlowIndicator(b))
-                    {
-                        end = YamlPlainEnd.FlowIndicator;
-                        goto Done;
-                    }
-
-                    p.Pos++;
-                    p.Column++;
-                    last = p;
+                if (lineResult == YamlPlainLineResult.Ended)
+                {
+                    goto Done;
                 }
 
                 if (singleLine)
@@ -184,53 +368,17 @@ namespace System.Text.Yaml
 
                 // A line break: does the scalar continue on a following line?
                 YamlCursor q = p;
-                int indent = 0;
-                bool inIndent = true;
-                while (true)
+                if (!YamlScanPlainInterLine(ref q, out bool atEnd, out int indent, out _))
                 {
-                    if (q.Pos >= buffer.Length)
-                    {
-                        if (!IsLastSpan)
-                        {
-                            length = 0;
-                            end = default;
-                            return false;
-                        }
-                        end = YamlPlainEnd.EndOfInput;
-                        goto Done;
-                    }
+                    length = 0;
+                    end = default;
+                    return false;
+                }
 
-                    byte b = buffer[q.Pos];
-                    if (YamlIsBreak(b))
-                    {
-                        if (!YamlAdvanceBreak(ref q))
-                        {
-                            length = 0;
-                            end = default;
-                            return false;
-                        }
-                        indent = 0;
-                        inIndent = true;
-                        continue;
-                    }
-                    if (b == (byte)' ')
-                    {
-                        q.Pos++;
-                        q.Column++;
-                        if (inIndent)
-                        {
-                            indent++;
-                        }
-                        continue;
-                    }
-                    if (b == (byte)'\t')
-                    {
-                        q.Pos++;
-                        q.Column++;
-                        inIndent = false;
-                        continue;
-                    }
-                    break;
+                if (atEnd)
+                {
+                    end = YamlPlainEnd.EndOfInput;
+                    goto Done;
                 }
 
                 byte first = buffer[q.Pos];
@@ -366,34 +514,30 @@ namespace System.Text.Yaml
             byte quote = buffer[c.Pos];
             bool doubleQuoted = quote == (byte)'"';
 
-            // M7d (item 1b, attempt 2): the common token, a quoted scalar that closes on its line with no escape, in
-            // one pass with a local index and the cursor written once. Anything else (an escape, a doubled single
-            // quote, a tab, a line break, a control, or the end of a non-final buffer) goes through the general loop
-            // below, from the start.
-            int close = c.Pos + 1;
-            while (close < buffer.Length)
+            // Vectorized fast path for the common case: a quoted scalar that closes on its line with no escape or control.
+            int bodyStart = c.Pos + 1;
+            ReadOnlySpan<byte> rem = buffer.Slice(bodyStart);
+            int stopRel = doubleQuoted
+                ? YamlReaderHelper.IndexOfDoubleQuotedFastStop(rem)
+                : YamlReaderHelper.IndexOfSingleQuotedFastStop(rem);
+
+            if (stopRel >= 0)
             {
-                byte b = buffer[close];
-                if (b == quote || b == (byte)'\\' || b < 0x20)
+                int close = bodyStart + stopRel;
+                if (buffer[close] == quote
+                    && (doubleQuoted || (close + 1 < buffer.Length ? buffer[close + 1] != (byte)'\'' : IsLastSpan)))
                 {
-                    break;
+                    start = bodyStart;
+                    length = stopRel;
+                    multiLine = false;
+                    escaped = false;
+                    yamlOnlyEscape = false;
+                    c.Column += stopRel + 2;
+                    c.Pos = close + 1;
+                    return true;
                 }
-
-                close++;
             }
 
-            if (close < buffer.Length && buffer[close] == quote
-                && (doubleQuoted || (close + 1 < buffer.Length ? buffer[close + 1] != (byte)'\'' : IsLastSpan)))
-            {
-                start = c.Pos + 1;
-                length = close - start;
-                multiLine = false;
-                escaped = false;
-                yamlOnlyEscape = false;
-                c.Column += close + 1 - c.Pos;
-                c.Pos = close + 1;
-                return true;
-            }
             YamlCursor p = c;
             p.Pos++;
             p.Column++;

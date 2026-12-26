@@ -25,7 +25,7 @@ namespace System.Text.Yaml
             ReadOnlySpan<byte> utf8PropertyName = propertyName.EncodedUtf8Bytes;
             Debug.Assert(utf8PropertyName.Length <= YamlConstants.MaxUnescapedTokenSize);
 
-            WriteNumberByOptions(utf8PropertyName, value);
+            WriteNumberByOptions(utf8PropertyName, value, propertyName.BlockKeyScan);
 
             SetFlagToAddListSeparatorBeforeNextItem();
             _tokenType = YamlTokenType.Number;
@@ -200,7 +200,7 @@ namespace System.Text.Yaml
             }
         }
 
-        private void WriteNumberByOptions(ReadOnlySpan<byte> utf8PropertyName, decimal value)
+        private void WriteNumberByOptions(ReadOnlySpan<byte> utf8PropertyName, decimal value, YamlWriterHelper.BlockScan blockKeyScan = YamlWriterHelper.BlockScan.Unknown)
         {
             ValidateWritingProperty();
             if (_style == WriterStyleJsonMinimized)
@@ -213,7 +213,7 @@ namespace System.Text.Yaml
             }
             else
             {
-                WriteNumberBlock(utf8PropertyName, value);
+                WriteNumberBlock(utf8PropertyName, value, blockKeyScan);
             }
         }
 

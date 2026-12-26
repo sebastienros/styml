@@ -46,17 +46,33 @@ namespace System.Text.Yaml
         /// per consumer, so the rewrite must not make its <c>Error</c> a whole-document check. Only a key repeated inside
         /// one merge source is judged here, with <paramref name="mergeSourceHandling"/>.
         /// </summary>
-        internal static byte[]? RewriteMergeKeys(ReadOnlyMemory<byte> utf8Yaml, YamlDocumentOptions options, YamlDuplicateKeyHandling mergeSourceHandling)
+        internal static PooledByteBufferWriter? RewriteMergeKeysToBuffer(ReadOnlySpan<byte> utf8Yaml, YamlDocumentOptions options, YamlDuplicateKeyHandling mergeSourceHandling)
         {
-            if (utf8Yaml.Span.IndexOf(MergeKey) < 0)
+            if (utf8Yaml.IndexOf(MergeKey) < 0)
             {
                 return null;
             }
 
             options.ResolveMergeKeys = false;
             options.DuplicateKeyHandling = YamlDuplicateKeyHandling.LastWins;
-            using YamlDocument document = Parse(utf8Yaml, options);
-            return document.HasAnyMergeKey() ? document.WriteMerged(mergeSourceHandling) : null;
+            byte[] rentedInput = ArrayPool<byte>.Shared.Rent(utf8Yaml.Length);
+            try
+            {
+                utf8Yaml.CopyTo(rentedInput);
+                using YamlDocument document = Parse(rentedInput.AsMemory(0, utf8Yaml.Length), options);
+                return document.HasAnyMergeKey() ? document.WriteMergedToBuffer(mergeSourceHandling) : null;
+            }
+            finally
+            {
+                rentedInput.AsSpan(0, utf8Yaml.Length).Clear();
+                ArrayPool<byte>.Shared.Return(rentedInput);
+            }
+        }
+
+        internal static byte[]? RewriteMergeKeys(ReadOnlyMemory<byte> utf8Yaml, YamlDocumentOptions options, YamlDuplicateKeyHandling mergeSourceHandling)
+        {
+            using PooledByteBufferWriter? buffer = RewriteMergeKeysToBuffer(utf8Yaml.Span, options, mergeSourceHandling);
+            return buffer?.WrittenSpan.ToArray();
         }
 
         /// <summary>The merged text of the value on <paramref name="reader"/>'s next token when it has a merge key, or null.</summary>
@@ -116,16 +132,31 @@ namespace System.Text.Yaml
             return false;
         }
 
+        private PooledByteBufferWriter WriteMergedToBuffer(YamlDuplicateKeyHandling mergeSourceHandling)
+        {
+            int initialCapacity = Math.Max(_utf8Yaml.Length, 1024);
+            var buffer = new PooledByteBufferWriter(initialCapacity);
+            try
+            {
+                using (var writer = new Utf8YamlWriter(buffer, new YamlWriterOptions { Style = YamlWriterStyle.Block, NewLine = "\n", MaxDepth = Math.Max(TraversalMaxDepth * 2, 64), SkipValidation = true }))
+                {
+                    var state = new YamlWriteState { RangeStart = 0, RangeEnd = _parsedData.Length, ResolveMerges = true, MergeSourceHandling = mergeSourceHandling };
+                    WriteYamlRoot(0, writer, ref state);
+                }
+
+                return buffer;
+            }
+            catch
+            {
+                buffer.Dispose();
+                throw;
+            }
+        }
+
         private byte[] WriteMerged(YamlDuplicateKeyHandling mergeSourceHandling)
         {
-            var buffer = new ArrayBufferWriterOfByte();
-            using (var writer = new Utf8YamlWriter(buffer, new YamlWriterOptions { Style = YamlWriterStyle.Block, NewLine = "\n", MaxDepth = Math.Max(TraversalMaxDepth * 2, 64), SkipValidation = true }))
-            {
-                var state = new YamlWriteState { RangeStart = 0, RangeEnd = _parsedData.Length, ResolveMerges = true, MergeSourceHandling = mergeSourceHandling };
-                WriteYamlRoot(0, writer, ref state);
-            }
-
-            return buffer.ToArray();
+            using PooledByteBufferWriter buffer = WriteMergedToBuffer(mergeSourceHandling);
+            return buffer.WrittenSpan.ToArray();
         }
 
         private readonly struct MergeEntry
@@ -162,11 +193,13 @@ namespace System.Text.Yaml
             internal int MergeDepth { get; }
         }
 
+        private const int SmallMergeKeyLimit = 24;
+
         /// <summary>The entries of the mapping at <paramref name="index"/> after its merges, in the order they are written.</summary>
         private List<MergeEntry> GetMergedEntries(int index, ref YamlWriteState state) =>
-            GetMergedEntries(index, ref state, out _);
+            GetMergedEntries(index, ref state, cacheResult: _parsedData.Get(index).HasNodeInfo, out _);
 
-        private List<MergeEntry> GetMergedEntries(int index, ref YamlWriteState state, out int mergeDepth)
+        private List<MergeEntry> GetMergedEntries(int index, ref YamlWriteState state, bool cacheResult, out int mergeDepth)
         {
             if (state.MergedEntries is not null && state.MergedEntries.TryGetValue(index, out MergedEntriesCache cached))
             {
@@ -178,75 +211,65 @@ namespace System.Text.Yaml
             CheckTraversalDepth(++state.Depth);
             int maxChildDepth = -1;
             var entries = new List<MergeEntry>();
-            var positions = new Dictionary<string, int>(StringComparer.Ordinal);
+            Dictionary<string, int>? positions = HasComplexKeys ? new Dictionary<string, int>(StringComparer.Ordinal) : null;
             for (int i = index + DbRow.Size; _parsedData.Get(i).TokenType != YamlTokenType.EndObject;)
             {
                 int value = ValueRowOf(i);
                 if (IsMergeKey(i))
                 {
-                    foreach ((int source, bool suppress) in GetMergeSources(value))
+                    DbRow valueRow = _parsedData.Get(value);
+                    if (valueRow.TokenType == YamlTokenType.StartArray)
                     {
-                        // M5c: the names this source has given so far, with the entry each placed (-1: an earlier source
-                        // or an own key had it). A repeat inside the source is the duplicate-key handling's to judge
-                        //; across sources and against own keys it is merge order, never a duplicate.
-                        var inSource = new Dictionary<string, int>(StringComparer.Ordinal);
-                        List<MergeEntry> sourceEntries = GetMergedEntries(source, ref state, out int sourceDepth);
-                        if (sourceDepth > maxChildDepth)
+                        for (int j = value + DbRow.Size; _parsedData.Get(j).TokenType != YamlTokenType.EndArray; j += SubtreeRows(j) * DbRow.Size)
                         {
-                            maxChildDepth = sourceDepth;
+                            (int source, bool suppress) = GetMergeSource(j);
+                            MergeSingleSource(source, suppress, entries, ref positions, ref state, ref maxChildDepth);
                         }
-
-                        if (sourceEntries.Count == 0)
+                    }
+                    else if (valueRow.TokenType == YamlTokenType.Alias && _parsedData.Get(valueRow.SizeOrLength).TokenType == YamlTokenType.StartArray)
+                    {
+                        int target = valueRow.SizeOrLength;
+                        for (int j = target + DbRow.Size; _parsedData.Get(j).TokenType != YamlTokenType.EndArray; j += SubtreeRows(j) * DbRow.Size)
                         {
-                            CountMergeWork(1, ref state.Expanded);
-                            continue;
+                            (int source, _) = GetMergeSource(j);
+                            MergeSingleSource(source, suppress: true, entries, ref positions, ref state, ref maxChildDepth);
                         }
-
-                        foreach (MergeEntry merged in sourceEntries)
-                        {
-                            string name = MergeIndexKey(merged.KeyRow);
-                            if (inSource.TryGetValue(name, out int placed))
-                            {
-                                if (state.MergeSourceHandling == YamlDuplicateKeyHandling.Error)
-                                {
-                                    ThrowHelper.ThrowYamlException_DuplicatePropertyNotAllowed(KeyName(merged.KeyRow));
-                                }
-
-                                if (state.MergeSourceHandling == YamlDuplicateKeyHandling.LastWins && placed >= 0)
-                                {
-                                    CountMergeCopy(merged.ValueRow, ref state.Expanded);
-                                    entries[placed] = new MergeEntry(merged.KeyRow, merged.ValueRow, copy: true, suppress || merged.SuppressAnchors);
-                                }
-                                else
-                                {
-                                    CountMergeWork(1, ref state.Expanded);
-                                }
-
-                                continue;
-                            }
-
-                            if (!positions.ContainsKey(name))
-                            {
-                                CountMergeCopy(merged.ValueRow, ref state.Expanded);
-                                positions[name] = entries.Count;
-                                inSource[name] = entries.Count;
-                                entries.Add(new MergeEntry(merged.KeyRow, merged.ValueRow, copy: true, suppress || merged.SuppressAnchors));
-                            }
-                            else
-                            {
-                                CountMergeWork(1, ref state.Expanded);
-                                inSource[name] = -1;
-                            }
-                        }
+                    }
+                    else
+                    {
+                        (int source, bool suppress) = GetMergeSource(value);
+                        MergeSingleSource(source, suppress, entries, ref positions, ref state, ref maxChildDepth);
                     }
                 }
                 else
                 {
+                    if (positions is null)
+                    {
+                        DbRow keyRow = _parsedData.Get(i);
+                        if (!keyRow.HasComplexChildren && entries.Count < SmallMergeKeyLimit)
+                        {
+                            int position = FindFirstSimpleEntry(entries, _utf8Yaml.Span.Slice(keyRow.Location, keyRow.SizeOrLength));
+                            if (position >= 0 && entries[position].Copy)
+                            {
+                                entries[position] = new MergeEntry(i, value, copy: false, suppressAnchors: false);
+                            }
+                            else
+                            {
+                                entries.Add(new MergeEntry(i, value, copy: false, suppressAnchors: false));
+                            }
+
+                            i = value + SubtreeRows(value) * DbRow.Size;
+                            continue;
+                        }
+
+                        UpgradeMergePositions(entries, ref positions);
+                    }
+
                     string name = MergeIndexKey(i);
-                    if (positions.TryGetValue(name, out int position) && entries[position].Copy)
+                    if (positions!.TryGetValue(name, out int pos) && entries[pos].Copy)
                     {
                         // An own key after a merged one: its value takes the merged key's place.
-                        entries[position] = new MergeEntry(i, value, copy: false, suppressAnchors: false);
+                        entries[pos] = new MergeEntry(i, value, copy: false, suppressAnchors: false);
                     }
                     else
                     {
@@ -265,8 +288,194 @@ namespace System.Text.Yaml
 
             state.Depth--;
             mergeDepth = maxChildDepth + 1;
-            (state.MergedEntries ??= new Dictionary<int, MergedEntriesCache>())[index] = new MergedEntriesCache(entries, mergeDepth);
+            if (cacheResult)
+            {
+                (state.MergedEntries ??= new Dictionary<int, MergedEntriesCache>())[index] = new MergedEntriesCache(entries, mergeDepth);
+            }
             return entries;
+        }
+
+        private void MergeSingleSource(
+            int source,
+            bool suppress,
+            List<MergeEntry> entries,
+            ref Dictionary<string, int>? positions,
+            ref YamlWriteState state,
+            ref int maxChildDepth)
+        {
+            List<MergeEntry> sourceEntries = GetMergedEntries(source, ref state, cacheResult: true, out int sourceDepth);
+            if (sourceDepth > maxChildDepth)
+            {
+                maxChildDepth = sourceDepth;
+            }
+
+            if (sourceEntries.Count == 0)
+            {
+                CountMergeWork(1, ref state.Expanded);
+                return;
+            }
+
+            if (positions is not null)
+            {
+                MergeSingleSourceWithDictionary(sourceEntries, 0, suppress, entries, positions, inSource: null, ref state);
+                return;
+            }
+
+            // Bounded linear scan over raw UTF-8 key spans (no string or Dictionary allocations for normal mappings).
+            Span<int> sourceKeyRows = stackalloc int[SmallMergeKeyLimit];
+            Span<int> sourcePlaced = stackalloc int[SmallMergeKeyLimit];
+            int sourceSeen = 0;
+            ReadOnlySpan<byte> data = _utf8Yaml.Span;
+
+            for (int k = 0; k < sourceEntries.Count; k++)
+            {
+                MergeEntry merged = sourceEntries[k];
+                DbRow keyRow = _parsedData.Get(merged.KeyRow);
+                if (keyRow.HasComplexChildren || entries.Count >= SmallMergeKeyLimit || sourceSeen >= SmallMergeKeyLimit)
+                {
+                    UpgradeMergePositions(entries, ref positions);
+                    Dictionary<string, int> inSource = BuildInSourceMap(sourceKeyRows.Slice(0, sourceSeen), sourcePlaced.Slice(0, sourceSeen));
+                    MergeSingleSourceWithDictionary(sourceEntries, k, suppress, entries, positions!, inSource, ref state);
+                    return;
+                }
+
+                ReadOnlySpan<byte> keyBytes = data.Slice(keyRow.Location, keyRow.SizeOrLength);
+                int inSourceIdx = FindSimpleKeyRow(sourceKeyRows.Slice(0, sourceSeen), keyBytes);
+                if (inSourceIdx >= 0)
+                {
+                    ApplyDuplicateMergeSourceEntry(merged, sourcePlaced[inSourceIdx], suppress, entries, ref state);
+                    continue;
+                }
+
+                int placed = -1;
+                if (FindFirstSimpleEntry(entries, keyBytes) < 0)
+                {
+                    CountMergeCopy(merged.ValueRow, ref state.Expanded);
+                    placed = entries.Count;
+                    entries.Add(new MergeEntry(merged.KeyRow, merged.ValueRow, copy: true, suppress || merged.SuppressAnchors));
+                }
+                else
+                {
+                    CountMergeWork(1, ref state.Expanded);
+                }
+
+                sourceKeyRows[sourceSeen] = merged.KeyRow;
+                sourcePlaced[sourceSeen++] = placed;
+            }
+        }
+
+        private void MergeSingleSourceWithDictionary(
+            List<MergeEntry> sourceEntries,
+            int startIdx,
+            bool suppress,
+            List<MergeEntry> entries,
+            Dictionary<string, int> positions,
+            Dictionary<string, int>? inSource,
+            ref YamlWriteState state)
+        {
+            // Dictionary path for large mappings (> 24 keys), escaped keys, or complex keys.
+            inSource ??= new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int k = startIdx; k < sourceEntries.Count; k++)
+            {
+                MergeEntry merged = sourceEntries[k];
+                string name = MergeIndexKey(merged.KeyRow);
+                if (inSource.TryGetValue(name, out int placed))
+                {
+                    ApplyDuplicateMergeSourceEntry(merged, placed, suppress, entries, ref state);
+                    continue;
+                }
+
+                if (!positions.ContainsKey(name))
+                {
+                    CountMergeCopy(merged.ValueRow, ref state.Expanded);
+                    positions[name] = entries.Count;
+                    inSource[name] = entries.Count;
+                    entries.Add(new MergeEntry(merged.KeyRow, merged.ValueRow, copy: true, suppress || merged.SuppressAnchors));
+                }
+                else
+                {
+                    CountMergeWork(1, ref state.Expanded);
+                    inSource[name] = -1;
+                }
+            }
+        }
+
+        private void ApplyDuplicateMergeSourceEntry(
+            MergeEntry merged,
+            int placed,
+            bool suppress,
+            List<MergeEntry> entries,
+            ref YamlWriteState state)
+        {
+            if (state.MergeSourceHandling == YamlDuplicateKeyHandling.Error)
+            {
+                ThrowHelper.ThrowYamlException_DuplicatePropertyNotAllowed(KeyName(merged.KeyRow));
+            }
+
+            if (state.MergeSourceHandling == YamlDuplicateKeyHandling.LastWins && placed >= 0)
+            {
+                CountMergeCopy(merged.ValueRow, ref state.Expanded);
+                entries[placed] = new MergeEntry(merged.KeyRow, merged.ValueRow, copy: true, suppress || merged.SuppressAnchors);
+            }
+            else
+            {
+                CountMergeWork(1, ref state.Expanded);
+            }
+        }
+
+        private Dictionary<string, int> BuildInSourceMap(ReadOnlySpan<int> sourceKeyRows, ReadOnlySpan<int> sourcePlaced)
+        {
+            var inSource = new Dictionary<string, int>(sourceKeyRows.Length + 4, StringComparer.Ordinal);
+            for (int s = 0; s < sourceKeyRows.Length; s++)
+            {
+                inSource[MergeIndexKey(sourceKeyRows[s])] = sourcePlaced[s];
+            }
+
+            return inSource;
+        }
+
+        private int FindSimpleKeyRow(ReadOnlySpan<int> keyRows, ReadOnlySpan<byte> keyBytes)
+        {
+            ReadOnlySpan<byte> data = _utf8Yaml.Span;
+            for (int s = 0; s < keyRows.Length; s++)
+            {
+                DbRow seenRow = _parsedData.Get(keyRows[s]);
+                if (seenRow.SizeOrLength == keyBytes.Length && data.Slice(seenRow.Location, seenRow.SizeOrLength).SequenceEqual(keyBytes))
+                {
+                    return s;
+                }
+            }
+
+            return -1;
+        }
+
+        private int FindFirstSimpleEntry(List<MergeEntry> entries, ReadOnlySpan<byte> keyBytes)
+        {
+            ReadOnlySpan<byte> data = _utf8Yaml.Span;
+            for (int k = 0; k < entries.Count; k++)
+            {
+                DbRow row = _parsedData.Get(entries[k].KeyRow);
+                if (row.SizeOrLength == keyBytes.Length && data.Slice(row.Location, row.SizeOrLength).SequenceEqual(keyBytes))
+                {
+                    return k;
+                }
+            }
+
+            return -1;
+        }
+
+        private void UpgradeMergePositions(List<MergeEntry> entries, ref Dictionary<string, int>? positions)
+        {
+            var map = new Dictionary<string, int>(entries.Count + 8, StringComparer.Ordinal);
+            for (int k = 0; k < entries.Count; k++)
+            {
+                string existing = MergeIndexKey(entries[k].KeyRow);
+                if (!map.ContainsKey(existing))
+                {
+                    map[existing] = k;
+                }
+            }
+            positions = map;
         }
 
         /// <summary>
@@ -275,35 +484,6 @@ namespace System.Text.Yaml
         /// </summary>
         private string MergeIndexKey(int keyRow) =>
             IsComplexKeyRow(keyRow) ? "c" + GetCanonicalKey(keyRow) : "s" + GetString(keyRow, YamlTokenType.PropertyName);
-
-        /// <summary>The mappings a merge key's value names: an alias, an inline mapping, or a sequence of them.</summary>
-        private List<(int Source, bool SuppressAnchors)> GetMergeSources(int value)
-        {
-            var sources = new List<(int, bool)>();
-            DbRow row = _parsedData.Get(value);
-            if (row.TokenType == YamlTokenType.StartArray)
-            {
-                for (int i = value + DbRow.Size; _parsedData.Get(i).TokenType != YamlTokenType.EndArray; i += SubtreeRows(i) * DbRow.Size)
-                {
-                    sources.Add(GetMergeSource(i));
-                }
-            }
-            else if (row.TokenType == YamlTokenType.Alias && _parsedData.Get(row.SizeOrLength).TokenType == YamlTokenType.StartArray)
-            {
-                int target = row.SizeOrLength;
-                for (int i = target + DbRow.Size; _parsedData.Get(i).TokenType != YamlTokenType.EndArray; i += SubtreeRows(i) * DbRow.Size)
-                {
-                    (int source, _) = GetMergeSource(i);
-                    sources.Add((source, true));
-                }
-            }
-            else
-            {
-                sources.Add(GetMergeSource(value));
-            }
-
-            return sources;
-        }
 
         private (int Source, bool SuppressAnchors) GetMergeSource(int index)
         {

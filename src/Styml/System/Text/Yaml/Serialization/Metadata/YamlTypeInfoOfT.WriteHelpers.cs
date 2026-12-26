@@ -340,31 +340,28 @@ namespace System.Text.Yaml.Serialization.Metadata
             }
             else
             {
-                bool isFinalBlock;
                 WriteStack state = default;
                 state.Initialize(this,
                     rootValueBoxed,
-                    supportContinuation: true,
+                    supportContinuation: false,
                     supportAsync: false);
 
-                Utf8YamlWriter writer = Utf8YamlWriterCache.RentWriterAndBuffer(Options, out PooledByteBufferWriter bufferWriter);
-                Debug.Assert(bufferWriter.CanGetUnflushedBytes);
+                StreamBufferWriter bufferWriter = StreamBufferWriter.Rent(utf8Yaml, Options.DefaultBufferSize);
+                Utf8YamlWriter writer = Utf8YamlWriterCache.RentWriter(Options, bufferWriter);
 
                 try
                 {
-                    state.PipeWriter = bufferWriter;
-                    state.FlushThreshold = (int)(bufferWriter.Capacity * YamlSerializer.FlushThreshold);
+                    // Respect CanUseSerializeHandlerInStreaming for the root value (matches upstream heuristic and
+                    // ShouldUseFastPathOnSmallPayloads) while still running without continuation overhead via StreamBufferWriter.
+                    YamlConverter<T> converter = EffectiveConverter is YamlMetadataServicesConverter<T> metadataConverter
+                        ? metadataConverter.Converter
+                        : EffectiveConverter;
 
-                    do
-                    {
-                        isFinalBlock = EffectiveConverter.WriteCore(writer, rootValue, Options, ref state);
-                        writer.Flush();
-
-                        bufferWriter.WriteToStream(utf8Yaml);
-                        bufferWriter.Clear();
-
-                        Debug.Assert(state.PendingTask is null);
-                    } while (!isFinalBlock);
+                    bool isFinalBlock = converter.WriteCore(writer, rootValue, Options, ref state);
+                    Debug.Assert(isFinalBlock);
+                    Debug.Assert(state.PendingTask is null);
+                    writer.Flush();
+                    bufferWriter.FlushToStream();
 
                     if (CanUseSerializeHandler)
                     {
@@ -377,7 +374,8 @@ namespace System.Text.Yaml.Serialization.Metadata
                 }
                 finally
                 {
-                    Utf8YamlWriterCache.ReturnWriterAndBuffer(writer, bufferWriter);
+                    Utf8YamlWriterCache.ReturnWriter(writer);
+                    StreamBufferWriter.Return(bufferWriter);
                 }
             }
         }

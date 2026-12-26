@@ -1,6 +1,10 @@
 // Copyright (c) Sébastien Ros. Licensed under the MIT license.
 
 using System.Buffers;
+#if NET
+using System.Buffers.Binary;
+using System.Numerics;
+#endif
 using System.Runtime.CompilerServices;
 
 namespace System.Text.Yaml
@@ -15,6 +19,21 @@ namespace System.Text.Yaml
 
         private static readonly SearchValues<byte> s_closeBracketOrLineBreak = SearchValues.Create("]}\n\r"u8);
 
+        private static readonly SearchValues<byte> s_blockPlainStop = SearchValues.Create(":#\n\r"u8);
+        private static readonly SearchValues<byte> s_flowPlainStop = SearchValues.Create(":#\n\r,[]{}"u8);
+        private static readonly SearchValues<byte> s_doubleQuotedFastStop = SearchValues.Create(
+        [
+            0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+            0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
+            (byte)'"', (byte)'\\',
+        ]);
+        private static readonly SearchValues<byte> s_singleQuotedFastStop = SearchValues.Create(
+        [
+            0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F,
+            0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
+            (byte)'\'',
+        ]);
+
         /// <summary>Index of the next ']', '}', LF or CR, or -1.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int IndexOfCloseBracketOrLineBreak(ReadOnlySpan<byte> span) => span.IndexOfAny(s_closeBracketOrLineBreak);
@@ -26,12 +45,91 @@ namespace System.Text.Yaml
         /// <summary>Index of the next '"', '\\' or line break, or -1.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int IndexOfDoubleQuotedProbeByte(ReadOnlySpan<byte> span) => span.IndexOfAny(s_doubleQuotedProbe);
+
+        /// <summary>Index of the next ':', '#', LF or CR in a block plain scalar, or -1.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int IndexOfBlockPlainStop(ReadOnlySpan<byte> span) => span.IndexOfAny(s_blockPlainStop);
+
+        /// <summary>Index of the next ':', '#', LF, CR or flow indicator in a flow plain scalar, or -1.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int IndexOfFlowPlainStop(ReadOnlySpan<byte> span) => span.IndexOfAny(s_flowPlainStop);
+
+        /// <summary>Index of the next '"', '\\' or control byte (&lt; 0x20), or -1.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int IndexOfDoubleQuotedFastStop(ReadOnlySpan<byte> span) => span.IndexOfAny(s_doubleQuotedFastStop);
+
+        /// <summary>Index of the next '\'' or control byte (&lt; 0x20), or -1.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int IndexOfSingleQuotedFastStop(ReadOnlySpan<byte> span) => span.IndexOfAny(s_singleQuotedFastStop);
+
+        /// <summary>Counts consecutive ASCII space (0x20) bytes starting at <paramref name="start"/>.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int CountSpaces(ReadOnlySpan<byte> buffer, int start)
+        {
+            int pos = start;
+            const ulong Spaces = 0x2020_2020_2020_2020UL;
+            while (pos + 8 <= buffer.Length)
+            {
+                ulong diff = BinaryPrimitives.ReadUInt64LittleEndian(buffer.Slice(pos, 8)) ^ Spaces;
+                if (diff != 0)
+                {
+                    return pos - start + (BitOperations.TrailingZeroCount(diff) >> 3);
+                }
+                pos += 8;
+            }
+
+            while (pos < buffer.Length && buffer[pos] == (byte)' ')
+            {
+                pos++;
+            }
+            return pos - start;
+        }
 #else
         internal static int IndexOfCloseBracketOrLineBreak(ReadOnlySpan<byte> span) => span.IndexOfAny("]}\n\r"u8);
 
         internal static int IndexOfCollectionKeyProbeByte(ReadOnlySpan<byte> span) => span.IndexOfAny("[]{}\"'\n\r#"u8);
 
         internal static int IndexOfDoubleQuotedProbeByte(ReadOnlySpan<byte> span) => span.IndexOfAny("\"\\\n\r"u8);
+
+        internal static int IndexOfBlockPlainStop(ReadOnlySpan<byte> span) => span.IndexOfAny(":#\n\r"u8);
+
+        internal static int IndexOfFlowPlainStop(ReadOnlySpan<byte> span) => span.IndexOfAny(":#\n\r,[]{}"u8);
+
+        internal static int IndexOfDoubleQuotedFastStop(ReadOnlySpan<byte> span)
+        {
+            for (int i = 0; i < span.Length; i++)
+            {
+                byte b = span[i];
+                if (b == (byte)'"' || b == (byte)'\\' || b < 0x20)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        internal static int IndexOfSingleQuotedFastStop(ReadOnlySpan<byte> span)
+        {
+            for (int i = 0; i < span.Length; i++)
+            {
+                byte b = span[i];
+                if (b == (byte)'\'' || b < 0x20)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        internal static int CountSpaces(ReadOnlySpan<byte> buffer, int start)
+        {
+            int pos = start;
+            while (pos < buffer.Length && buffer[pos] == (byte)' ')
+            {
+                pos++;
+            }
+            return pos - start;
+        }
 #endif
 
         // M7d (item 1d): the bytes of a simple block key, the common case the key checks are made for. 1: an ASCII letter,
@@ -50,11 +148,31 @@ namespace System.Text.Yaml
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         ];
 
+        // Printable ASCII bytes that unconditionally start a block plain scalar (never an indicator, property, quote,
+        // flow bracket, block scalar header, comment, reserved char, or '-', '?', ':').
+        private static ReadOnlySpan<byte> SafeBlockPlainStart =>
+        [
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            //   !  "  #  $  %  &  '  (  )  *  +  ,  -  .  /  0  1  2  3  4  5  6  7  8  9  :  ;  <  =  >  ?
+            0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0,
+            // @  A ... Z  [  \  ]  ^  _
+            0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1,
+            // `  a ... z  {  |  }  ~  DEL
+            0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ];
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static bool IsSimpleKeyStart(byte b) => SimpleKeyClass[b] == 1;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static bool IsSimpleKeyByte(byte b) => SimpleKeyClass[b] != 0;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool IsSafeBlockPlainStart(byte b) => SafeBlockPlainStart[b] != 0;
 
         /// <summary>Index of the next '\'' or line break, or -1.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -195,21 +313,52 @@ namespace System.Text.Yaml
         // ---------------------------------------------------------------------------------------------------------
         // YAML 1.2 core schema
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static YamlTokenType ResolveYamlPlainScalar(ReadOnlySpan<byte> value, bool yaml11)
         {
-            if (IsYamlNull(value))
+            if (value.IsEmpty)
             {
                 return YamlTokenType.Null;
             }
-            if (TryGetYamlBoolean(value, yaml11, out bool b))
+
+            switch (value[0])
             {
-                return b ? YamlTokenType.True : YamlTokenType.False;
+                case (byte)'~':
+                    return value.Length == 1 ? YamlTokenType.Null : YamlTokenType.String;
+                case (byte)'n':
+                case (byte)'N':
+                    if (value.Length == 4 && (value.SequenceEqual("null"u8) || value.SequenceEqual("Null"u8) || value.SequenceEqual("NULL"u8)))
+                    {
+                        return YamlTokenType.Null;
+                    }
+                    if (yaml11 && TryGetYaml11Boolean(value, out bool bn))
+                    {
+                        return bn ? YamlTokenType.True : YamlTokenType.False;
+                    }
+                    return YamlTokenType.String;
+                case (byte)'t':
+                case (byte)'T':
+                    return value.Length == 4 && (value.SequenceEqual("true"u8) || value.SequenceEqual("True"u8) || value.SequenceEqual("TRUE"u8))
+                        ? YamlTokenType.True : YamlTokenType.String;
+                case (byte)'f':
+                case (byte)'F':
+                    return value.Length == 5 && (value.SequenceEqual("false"u8) || value.SequenceEqual("False"u8) || value.SequenceEqual("FALSE"u8))
+                        ? YamlTokenType.False : YamlTokenType.String;
+                case (byte)'y':
+                case (byte)'Y':
+                case (byte)'o':
+                case (byte)'O':
+                    return yaml11 && TryGetYaml11Boolean(value, out bool by)
+                        ? (by ? YamlTokenType.True : YamlTokenType.False) : YamlTokenType.String;
+                case >= (byte)'0' and <= (byte)'9':
+                case (byte)'+':
+                case (byte)'-':
+                case (byte)'.':
+                    return IsYamlInteger(value, yaml11) || IsYamlFloat(value, yaml11)
+                        ? YamlTokenType.Number : YamlTokenType.String;
+                default:
+                    return YamlTokenType.String;
             }
-            if (IsYamlInteger(value, yaml11) || IsYamlFloat(value, yaml11))
-            {
-                return YamlTokenType.Number;
-            }
-            return YamlTokenType.String;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -95,6 +95,11 @@ namespace System.Text.Yaml.Serialization.Metadata
         {
             Debug.Assert(IsConfigured);
             YamlSerializerOptions options = Options;
+            if (utf8Yaml.CanSeek && TryDeserializeSeekableStream(utf8Yaml, options, out T? fastValue))
+            {
+                return fastValue;
+            }
+
             if (options.ResolveMergeKeys)
             {
                 // M5b: merge keys are resolved on the whole input, read first.

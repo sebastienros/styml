@@ -4,6 +4,9 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+#if NET
+using System.Text.Unicode;
+#endif
 using System.Text.Yaml.Serialization.Metadata;
 
 namespace System.Text.Yaml
@@ -546,10 +549,10 @@ namespace System.Text.Yaml
         // WriteStartArray(name) and WriteStartObject(name), after ValidateWritingProperty(token), which pushed the new
         // collection when validation is enabled; the caller increments the depth.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void WriteStartBlock(ReadOnlySpan<byte> escapedPropertyName, byte token)
+        private void WriteStartBlock(ReadOnlySpan<byte> escapedPropertyName, byte token, YamlWriterHelper.BlockScan keyScan = YamlWriterHelper.BlockScan.Unknown)
         {
             UndoStartPush();
-            WriteBlockKey(escapedPropertyName, consumeHint: false);
+            WriteBlockKey(escapedPropertyName, consumeHint: false, keyScan);
             StartBlockCollectionAfterKey(token);
         }
 
@@ -708,6 +711,18 @@ namespace System.Text.Yaml
             YamlWriterHelper.BlockScan scan = YamlWriterHelper.ScanUnescapedAscii(utf8Value, out int stop);
             if (scan == YamlWriterHelper.BlockScan.Unknown)
             {
+#if NET
+                if (Utf8.IsValid(utf8Value.Slice(stop)))
+                {
+                    if (!_options.SkipValidation)
+                    {
+                        ValidateWritingValue();
+                    }
+
+                    WriteStringValueBlockText(utf8Value);
+                    return true;
+                }
+#endif
                 int valueIdx = YamlWriterHelper.BlockEncoderEscapeIndex(utf8Value, stop);
                 if (valueIdx != -1)
                 {
@@ -738,75 +753,88 @@ namespace System.Text.Yaml
                 return false;
             }
 
-            YamlWriterHelper.BlockScan scan = YamlWriterHelper.ScanUnescapedAscii(value, out int stop);
-            if (scan == YamlWriterHelper.BlockScan.Unknown)
-            {
-                int valueIdx = YamlWriterHelper.BlockEncoderEscapeIndex(value, stop);
-                if (valueIdx != -1)
-                {
-                    // The text before `stop` is ASCII the scan judged, with no line break.
-                    if (value.Slice(stop).IndexOf('\n') < 0 || !TryWriteLiteralStringValue(value))
-                    {
-                        WriteStringEscapeValue(value, valueIdx);
-                    }
-                }
-                else
-                {
-                    WriteStringByOptions(value, value.Length * YamlConstants.MaxExpansionFactorWhileTranscoding);
-                }
-
-                return true;
-            }
-
+            YamlWriterHelper.BlockScan scan = YamlWriterHelper.ScanUnescapedAscii(value, out _);
             if (!_options.SkipValidation)
             {
                 ValidateWritingValue();
+            }
+
+            if (scan == YamlWriterHelper.BlockScan.Unknown)
+            {
+                WriteStringValueBlockDirect(value);
+                return true;
             }
 
             WriteStringValueBlock(value, scan);
             return true;
         }
 
-        // M7d item 4: a string with a line break, under the default multi-line style
-        // (literal), is written as a literal block scalar from its UTF-8 form. The general path escapes it, transcodes
-        // the escaped text into the output, copies it back out and unescapes it before it reaches the same literal
-        // writer. False, with nothing written, when that path must decide: a hint, a flow collection, a user encoder,
-        // an unpaired surrogate, or text a literal cannot hold.
+        // Transcodes raw UTF-16 text directly to UTF-8 (replacing unpaired surrogates with U+FFFD, matching the
+        // encoder's output) and writes it with the block scalar rules, avoiding the JSON escape -> transcode ->
+        // unescape -> YAML escape round-trip.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private bool TryWriteLiteralStringValue(ReadOnlySpan<char> value)
+        private void WriteStringValueBlockDirect(ReadOnlySpan<char> value)
         {
-            if (_blockSpecial != 0 || _scalarStyleHint != YamlScalarStyle.None || UserEncoder is not null
-                || _options.MultiLineStringStyle != YamlScalarStyle.None)
-            {
-                return false;
-            }
-
             int maxBytes = value.Length * YamlConstants.MaxExpansionFactorWhileTranscoding;
             byte[]? rented = null;
             Span<byte> buffer = maxBytes <= YamlConstants.StackallocByteThreshold
                 ? stackalloc byte[YamlConstants.StackallocByteThreshold]
                 : (rented = ArrayPool<byte>.Shared.Rent(maxBytes));
-            bool written = false;
-            if (YamlWriterHelper.ToUtf8(value, buffer, out int length) == OperationStatus.Done)
+            try
             {
-                ReadOnlySpan<byte> text = buffer.Slice(0, length);
-                if (YamlWriterHelper.CanWriteLiteral(text, _lenient))
+                if (YamlWriterHelper.ToUtf8(value, buffer, out int length) != OperationStatus.Done)
                 {
-                    if (!_options.SkipValidation)
-                    {
-                        ValidateWritingValue();
-                    }
-
-                    if (TryWriteBlockScalar(text, folded: false))
-                    {
-                        EndBlockScalar(YamlTokenType.String);
-                        written = true;
-                    }
+                    length = YamlWriterHelper.ToUtf8Replacing(value, buffer);
                 }
-            }
 
-            ReturnRented(rented);
-            return written;
+                WriteStringValueBlockText(buffer.Slice(0, length));
+            }
+            finally
+            {
+                ReturnRented(rented);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void WriteStringValueBlockNotPlainAscii(ReadOnlySpan<char> asciiValue)
+        {
+            byte[]? rented = null;
+            Span<byte> buffer = asciiValue.Length <= YamlConstants.StackallocByteThreshold
+                ? stackalloc byte[YamlConstants.StackallocByteThreshold]
+                : (rented = ArrayPool<byte>.Shared.Rent(asciiValue.Length));
+            try
+            {
+                Span<byte> text = buffer.Slice(0, asciiValue.Length);
+                YamlWriterHelper.NarrowAscii(asciiValue, text);
+                WriteStringValueBlockText(text);
+            }
+            finally
+            {
+                ReturnRented(rented);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void WriteBlockKeyDirect(ReadOnlySpan<char> propertyName, bool consumeHint)
+        {
+            int maxBytes = propertyName.Length * YamlConstants.MaxExpansionFactorWhileTranscoding;
+            byte[]? rented = null;
+            Span<byte> buffer = maxBytes <= YamlConstants.StackallocByteThreshold
+                ? stackalloc byte[YamlConstants.StackallocByteThreshold]
+                : (rented = ArrayPool<byte>.Shared.Rent(maxBytes));
+            try
+            {
+                if (YamlWriterHelper.ToUtf8(propertyName, buffer, out int length) != OperationStatus.Done)
+                {
+                    length = YamlWriterHelper.ToUtf8Replacing(propertyName, buffer);
+                }
+
+                WriteBlockKeyText(buffer.Slice(0, length), consumeHint);
+            }
+            finally
+            {
+                ReturnRented(rented);
+            }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -820,6 +848,15 @@ namespace System.Text.Yaml
             YamlWriterHelper.BlockScan scan = YamlWriterHelper.ScanUnescapedAscii(utf8PropertyName, out int stop);
             if (scan == YamlWriterHelper.BlockScan.Unknown)
             {
+#if NET
+                if (Utf8.IsValid(utf8PropertyName.Slice(stop)))
+                {
+                    ValidateWritingProperty();
+                    CheckNoCollectionStyleHint();
+                    WriteBlockKeyText(utf8PropertyName, consumeHint: true);
+                    return true;
+                }
+#endif
                 int propertyIdx = YamlWriterHelper.BlockEncoderEscapeIndex(utf8PropertyName, stop);
                 if (propertyIdx != -1)
                 {
@@ -847,24 +884,15 @@ namespace System.Text.Yaml
                 return false;
             }
 
-            YamlWriterHelper.BlockScan scan = YamlWriterHelper.ScanUnescapedAscii(propertyName, out int stop);
+            YamlWriterHelper.BlockScan scan = YamlWriterHelper.ScanUnescapedAscii(propertyName, out _);
+            ValidateWritingProperty();
+            CheckNoCollectionStyleHint();
             if (scan == YamlWriterHelper.BlockScan.Unknown)
             {
-                int propertyIdx = YamlWriterHelper.BlockEncoderEscapeIndex(propertyName, stop);
-                if (propertyIdx != -1)
-                {
-                    WriteStringEscapeProperty(propertyName, propertyIdx);
-                }
-                else
-                {
-                    WriteStringByOptionsPropertyName(propertyName);
-                }
-
+                WriteBlockKeyDirect(propertyName, consumeHint: true);
                 return true;
             }
 
-            ValidateWritingProperty();
-            CheckNoCollectionStyleHint();
             WriteBlockKey(propertyName, consumeHint: true, scan);
             return true;
         }
@@ -881,6 +909,32 @@ namespace System.Text.Yaml
             YamlWriterHelper.BlockScan valueScan = YamlWriterHelper.ScanUnescapedAscii(utf8Value, out int valueStop);
             if (keyScan == YamlWriterHelper.BlockScan.Unknown || valueScan == YamlWriterHelper.BlockScan.Unknown)
             {
+#if NET
+                if ((keyScan != YamlWriterHelper.BlockScan.Unknown || Utf8.IsValid(utf8PropertyName.Slice(keyStop)))
+                    && (valueScan != YamlWriterHelper.BlockScan.Unknown || Utf8.IsValid(utf8Value.Slice(valueStop))))
+                {
+                    ValidateWritingProperty();
+                    if (keyScan == YamlWriterHelper.BlockScan.Unknown)
+                    {
+                        WriteBlockKeyText(utf8PropertyName, consumeHint: false);
+                    }
+                    else
+                    {
+                        WriteBlockKey(utf8PropertyName, consumeHint: false, keyScan);
+                    }
+
+                    if (valueScan == YamlWriterHelper.BlockScan.Unknown)
+                    {
+                        WriteStringValueBlockText(utf8Value);
+                    }
+                    else
+                    {
+                        WriteStringValueBlock(utf8Value, valueScan);
+                    }
+
+                    return true;
+                }
+#endif
                 int propertyIdx = keyScan == YamlWriterHelper.BlockScan.Unknown ? YamlWriterHelper.BlockEncoderEscapeIndex(utf8PropertyName, keyStop) : -1;
                 int valueIdx = valueScan == YamlWriterHelper.BlockScan.Unknown ? YamlWriterHelper.BlockEncoderEscapeIndex(utf8Value, valueStop) : -1;
                 if (valueIdx + propertyIdx != -2)
@@ -909,25 +963,32 @@ namespace System.Text.Yaml
                 return false;
             }
 
-            YamlWriterHelper.BlockScan keyScan = YamlWriterHelper.ScanUnescapedAscii(propertyName, out int keyStop);
-            YamlWriterHelper.BlockScan valueScan = YamlWriterHelper.ScanUnescapedAscii(value, out int valueStop);
+            YamlWriterHelper.BlockScan keyScan = YamlWriterHelper.ScanUnescapedAscii(propertyName, out _);
+            YamlWriterHelper.BlockScan valueScan = YamlWriterHelper.ScanUnescapedAscii(value, out _);
+            ValidateWritingProperty();
             if (keyScan == YamlWriterHelper.BlockScan.Unknown || valueScan == YamlWriterHelper.BlockScan.Unknown)
             {
-                int propertyIdx = keyScan == YamlWriterHelper.BlockScan.Unknown ? YamlWriterHelper.BlockEncoderEscapeIndex(propertyName, keyStop) : -1;
-                int valueIdx = valueScan == YamlWriterHelper.BlockScan.Unknown ? YamlWriterHelper.BlockEncoderEscapeIndex(value, valueStop) : -1;
-                if (valueIdx + propertyIdx != -2)
+                if (keyScan == YamlWriterHelper.BlockScan.Unknown)
                 {
-                    WriteStringEscapePropertyOrValue(propertyName, value, propertyIdx, valueIdx);
+                    WriteBlockKeyDirect(propertyName, consumeHint: false);
                 }
                 else
                 {
-                    WriteStringByOptions(propertyName, value);
+                    WriteBlockKey(propertyName, consumeHint: false, keyScan);
+                }
+
+                if (valueScan == YamlWriterHelper.BlockScan.Unknown)
+                {
+                    WriteStringValueBlockDirect(value);
+                }
+                else
+                {
+                    WriteStringValueBlock(value, valueScan);
                 }
 
                 return true;
             }
 
-            ValidateWritingProperty();
             if (keyScan == YamlWriterHelper.BlockScan.Plain && valueScan == YamlWriterHelper.BlockScan.Plain
                 && TryWritePlainEntryBlock(default, propertyName, value))
             {
@@ -949,23 +1010,15 @@ namespace System.Text.Yaml
                 return false;
             }
 
-            YamlWriterHelper.BlockScan valueScan = YamlWriterHelper.ScanUnescapedAscii(value, out int valueStop);
+            YamlWriterHelper.BlockScan valueScan = YamlWriterHelper.ScanUnescapedAscii(value, out _);
+            ValidateWritingProperty();
             if (valueScan == YamlWriterHelper.BlockScan.Unknown)
             {
-                int valueIdx = YamlWriterHelper.BlockEncoderEscapeIndex(value, valueStop);
-                if (valueIdx != -1)
-                {
-                    WriteStringEscapeValueOnly(escapedPropertyName, value, valueIdx);
-                }
-                else
-                {
-                    WriteStringByOptions(escapedPropertyName, value);
-                }
-
+                WriteBlockKey(escapedPropertyName, consumeHint: false, keyScan);
+                WriteStringValueBlockDirect(value);
                 return true;
             }
 
-            ValidateWritingProperty();
             if (keyScan == YamlWriterHelper.BlockScan.PlainKey && valueScan == YamlWriterHelper.BlockScan.Plain
                 && TryWritePlainEntryBlock(escapedPropertyName, default, value))
             {
@@ -1068,8 +1121,14 @@ namespace System.Text.Yaml
         private void WriteBlockKey(ReadOnlySpan<byte> escapedPropertyName, bool consumeHint, YamlWriterHelper.BlockScan scan)
         {
             // Short enough that even with quotes it cannot need an explicit key.
-            if (_blockSpecial == 0 && (!consumeHint || _scalarStyleHint == YamlScalarStyle.None) && UserEncoder is null
-                && escapedPropertyName.Length <= YamlConstants.MaxImplicitKeyLength - 2)
+            if (_blockSpecial != 0 || UserEncoder is not null || escapedPropertyName.Length > YamlConstants.MaxImplicitKeyLength - 2)
+            {
+                WriteBlockKeySlow(escapedPropertyName, consumeHint);
+                return;
+            }
+
+            YamlScalarStyle hint = consumeHint ? _scalarStyleHint : YamlScalarStyle.None;
+            if (hint == YamlScalarStyle.None)
             {
                 if (scan == YamlWriterHelper.BlockScan.PlainKey)
                 {
@@ -1084,11 +1143,11 @@ namespace System.Text.Yaml
                     scan = YamlWriterHelper.ScanEscapedText(escapedPropertyName);
                 }
 
-                if (scan != YamlWriterHelper.BlockScan.Escaped)
+                if (scan == YamlWriterHelper.BlockScan.Plain)
                 {
-                    bool plain = scan == YamlWriterHelper.BlockScan.Plain && !YamlWriterHelper.ResolvesToNonString(escapedPropertyName, _lenient)
+                    bool plain = !YamlWriterHelper.ResolvesToNonString(escapedPropertyName, _lenient)
                         && !(_lenient && YamlWriterHelper.HasSpaceBeforeAsterisk(escapedPropertyName));
-                    if (plain || (scan == YamlWriterHelper.BlockScan.Plain && escapedPropertyName.IndexOf(YamlConstants.Quote) < 0))
+                    if (plain || escapedPropertyName.IndexOf(YamlConstants.Quote) < 0)
                     {
                         // Plain, or quoted with nothing to escape (a plain-safe text that resolves to a non-string).
                         WriteBlockKeyBytes(escapedPropertyName, quoted: !plain, explicitKey: false);
@@ -1096,9 +1155,43 @@ namespace System.Text.Yaml
                         return;
                     }
                 }
+
+                WriteBlockKeySlow(escapedPropertyName, consumeHint);
+                return;
+            }
+
+            if (hint is YamlScalarStyle.DoubleQuoted or YamlScalarStyle.SingleQuoted)
+            {
+                if (scan == YamlWriterHelper.BlockScan.Unknown)
+                {
+                    scan = YamlWriterHelper.ScanEscapedText(escapedPropertyName);
+                }
+
+                byte quote = hint == YamlScalarStyle.DoubleQuoted ? YamlConstants.Quote : (byte)'\'';
+                if (scan == YamlWriterHelper.BlockScan.Plain && escapedPropertyName.IndexOf(quote) < 0)
+                {
+                    _scalarStyleHint = YamlScalarStyle.None;
+                    _softScalarStyleHint = false;
+                    _plainFromSource = false;
+                    _quotedFallback = false;
+                    WriteBlockKeyQuotedBytes(escapedPropertyName, quote);
+                    _tokenType = YamlTokenType.PropertyName;
+                    return;
+                }
             }
 
             WriteBlockKeySlow(escapedPropertyName, consumeHint);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void WriteBlockKeyQuotedBytes(ReadOnlySpan<byte> bytes, byte quote)
+        {
+            Span<byte> output = BeginBlockKey(bytes.Length + 2, explicitKey: false);
+            output[BytesPending++] = quote;
+            bytes.CopyTo(output.Slice(BytesPending));
+            BytesPending += bytes.Length;
+            output[BytesPending++] = quote;
+            EndBlockKey(output, explicitKey: false);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -1463,43 +1556,95 @@ namespace System.Text.Yaml
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void WriteStringValueBlock(ReadOnlySpan<byte> escapedValue, YamlWriterHelper.BlockScan scan)
         {
-            if (_blockSpecial == 0 && _scalarStyleHint == YamlScalarStyle.None && UserEncoder is null)
+            if (_blockSpecial != 0 || UserEncoder is not null || _quotedFallback)
             {
-                if (scan == YamlWriterHelper.BlockScan.Unknown)
-                {
-                    scan = YamlWriterHelper.ScanEscapedText(escapedValue);
-                }
-
-                if (scan != YamlWriterHelper.BlockScan.Escaped)
-                {
-                    bool plain = scan == YamlWriterHelper.BlockScan.Plain && !YamlWriterHelper.ResolvesToNonString(escapedValue, _lenient);
-                    if (plain || (scan == YamlWriterHelper.BlockScan.Plain && escapedValue.IndexOf(YamlConstants.Quote) < 0))
-                    {
-                        // Plain, or quoted with nothing to escape.
-                        Span<byte> output = BeginBlockValue(scalar: true, escapedValue.Length + 2);
-                        if (!plain)
-                        {
-                            output[BytesPending++] = YamlConstants.Quote;
-                        }
-
-                        escapedValue.CopyTo(output.Slice(BytesPending));
-                        BytesPending += escapedValue.Length;
-                        if (!plain)
-                        {
-                            output[BytesPending++] = YamlConstants.Quote;
-                        }
-
-                        EndBlockScalar(YamlTokenType.String);
-                        return;
-                    }
-
-                    // Not plain, with no escape: the bytes are the text.
-                    WriteStringValueBlockText(escapedValue);
-                    return;
-                }
+                WriteStringValueBlockSlow(escapedValue);
+                return;
             }
 
-            WriteStringValueBlockSlow(escapedValue);
+            YamlScalarStyle hint = _scalarStyleHint;
+            bool fastHint = hint == YamlScalarStyle.None
+                || (hint == YamlScalarStyle.Plain && _plainFromSource)
+                || hint is YamlScalarStyle.DoubleQuoted or YamlScalarStyle.SingleQuoted;
+            if (!fastHint)
+            {
+                WriteStringValueBlockSlow(escapedValue);
+                return;
+            }
+
+            if (scan == YamlWriterHelper.BlockScan.Unknown)
+            {
+                scan = YamlWriterHelper.ScanEscapedText(escapedValue);
+            }
+
+            if (scan == YamlWriterHelper.BlockScan.Escaped)
+            {
+                WriteStringValueBlockSlow(escapedValue);
+                return;
+            }
+
+            if (scan == YamlWriterHelper.BlockScan.Plain && TryWritePlainStringValueBlockFast(escapedValue, hint))
+            {
+                return;
+            }
+
+            // Not plain (or quoted with an escape): no escape in the input, so the bytes are the text.
+            WriteStringValueBlockText(escapedValue);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool TryWritePlainStringValueBlockFast(ReadOnlySpan<byte> escapedValue, YamlScalarStyle hint)
+        {
+            if (hint == YamlScalarStyle.None)
+            {
+                bool plain = !YamlWriterHelper.ResolvesToNonString(escapedValue, _lenient);
+                if (!plain && escapedValue.IndexOf(YamlConstants.Quote) >= 0)
+                {
+                    return false;
+                }
+
+                WriteBlockStringRaw(escapedValue, plain ? (byte)0 : YamlConstants.Quote);
+                return true;
+            }
+
+            if (hint == YamlScalarStyle.Plain)
+            {
+                _scalarStyleHint = YamlScalarStyle.None;
+                _softScalarStyleHint = false;
+                _plainFromSource = false;
+                WriteBlockStringRaw(escapedValue, quote: 0);
+                return true;
+            }
+
+            byte quote = hint == YamlScalarStyle.DoubleQuoted ? YamlConstants.Quote : (byte)'\'';
+            if (escapedValue.IndexOf(quote) >= 0)
+            {
+                return false;
+            }
+
+            _scalarStyleHint = YamlScalarStyle.None;
+            _softScalarStyleHint = false;
+            WriteBlockStringRaw(escapedValue, quote);
+            return true;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void WriteBlockStringRaw(ReadOnlySpan<byte> value, byte quote)
+        {
+            Span<byte> output = BeginBlockValue(scalar: true, value.Length + (quote != 0 ? 2 : 0));
+            if (quote != 0)
+            {
+                output[BytesPending++] = quote;
+            }
+
+            value.CopyTo(output.Slice(BytesPending));
+            BytesPending += value.Length;
+            if (quote != 0)
+            {
+                output[BytesPending++] = quote;
+            }
+
+            EndBlockScalar(YamlTokenType.String);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -1518,6 +1663,12 @@ namespace System.Text.Yaml
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void WriteStringValueBlock(ReadOnlySpan<char> escapedValue, YamlWriterHelper.BlockScan scan)
         {
+            if (scan == YamlWriterHelper.BlockScan.NotPlain)
+            {
+                WriteStringValueBlockNotPlainAscii(escapedValue);
+                return;
+            }
+
             if (_blockSpecial == 0 && _scalarStyleHint == YamlScalarStyle.None && UserEncoder is null)
             {
                 // Transcoded straight into the output, after the value's prefix; judged there. The room covers the
@@ -2386,25 +2537,25 @@ namespace System.Text.Yaml
         private void WriteNumberBlock(ReadOnlySpan<char> escapedPropertyName, long value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteNumberValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void WriteNumberBlock(ReadOnlySpan<byte> escapedPropertyName, ulong value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteNumberValueBlock(value); }
+        private void WriteNumberBlock(ReadOnlySpan<byte> escapedPropertyName, ulong value, YamlWriterHelper.BlockScan keyScan = YamlWriterHelper.BlockScan.Unknown) { WriteBlockKey(escapedPropertyName, consumeHint: false, keyScan); WriteNumberValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void WriteNumberBlock(ReadOnlySpan<char> escapedPropertyName, ulong value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteNumberValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void WriteNumberBlock(ReadOnlySpan<byte> escapedPropertyName, decimal value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteNumberValueBlock(value); }
+        private void WriteNumberBlock(ReadOnlySpan<byte> escapedPropertyName, decimal value, YamlWriterHelper.BlockScan keyScan = YamlWriterHelper.BlockScan.Unknown) { WriteBlockKey(escapedPropertyName, consumeHint: false, keyScan); WriteNumberValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void WriteNumberBlock(ReadOnlySpan<char> escapedPropertyName, decimal value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteNumberValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void WriteNumberBlock(ReadOnlySpan<byte> escapedPropertyName, double value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteNumberValueBlock(value); }
+        private void WriteNumberBlock(ReadOnlySpan<byte> escapedPropertyName, double value, YamlWriterHelper.BlockScan keyScan = YamlWriterHelper.BlockScan.Unknown) { WriteBlockKey(escapedPropertyName, consumeHint: false, keyScan); WriteNumberValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void WriteNumberBlock(ReadOnlySpan<char> escapedPropertyName, double value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteNumberValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void WriteNumberBlock(ReadOnlySpan<byte> escapedPropertyName, float value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteNumberValueBlock(value); }
+        private void WriteNumberBlock(ReadOnlySpan<byte> escapedPropertyName, float value, YamlWriterHelper.BlockScan keyScan = YamlWriterHelper.BlockScan.Unknown) { WriteBlockKey(escapedPropertyName, consumeHint: false, keyScan); WriteNumberValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void WriteNumberBlock(ReadOnlySpan<char> escapedPropertyName, float value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteNumberValueBlock(value); }
@@ -2416,19 +2567,19 @@ namespace System.Text.Yaml
         private void WriteNumberBlock(ReadOnlySpan<char> escapedPropertyName, ReadOnlySpan<byte> utf8FormattedNumber) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteNumberValueBlock(utf8FormattedNumber); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void WriteStringBlock(ReadOnlySpan<byte> escapedPropertyName, DateTime value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteStringValueBlock(value); }
+        private void WriteStringBlock(ReadOnlySpan<byte> escapedPropertyName, DateTime value, YamlWriterHelper.BlockScan keyScan = YamlWriterHelper.BlockScan.Unknown) { WriteBlockKey(escapedPropertyName, consumeHint: false, keyScan); WriteStringValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void WriteStringBlock(ReadOnlySpan<char> escapedPropertyName, DateTime value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteStringValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void WriteStringBlock(ReadOnlySpan<byte> escapedPropertyName, DateTimeOffset value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteStringValueBlock(value); }
+        private void WriteStringBlock(ReadOnlySpan<byte> escapedPropertyName, DateTimeOffset value, YamlWriterHelper.BlockScan keyScan = YamlWriterHelper.BlockScan.Unknown) { WriteBlockKey(escapedPropertyName, consumeHint: false, keyScan); WriteStringValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void WriteStringBlock(ReadOnlySpan<char> escapedPropertyName, DateTimeOffset value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteStringValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private void WriteStringBlock(ReadOnlySpan<byte> escapedPropertyName, Guid value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteStringValueBlock(value); }
+        private void WriteStringBlock(ReadOnlySpan<byte> escapedPropertyName, Guid value, YamlWriterHelper.BlockScan keyScan = YamlWriterHelper.BlockScan.Unknown) { WriteBlockKey(escapedPropertyName, consumeHint: false, keyScan); WriteStringValueBlock(value); }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void WriteStringBlock(ReadOnlySpan<char> escapedPropertyName, Guid value) { WriteBlockKey(escapedPropertyName, consumeHint: false); WriteStringValueBlock(value); }

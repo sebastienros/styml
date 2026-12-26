@@ -33,6 +33,25 @@ namespace System.Text.Yaml
                 return YamlReadBlockMappingValue(ref c, indent, compactAllowed: false);
             }
 
+            if (effective == YamlTokenType.StartObject && _yamlPendingKeyAtPlusOne == c.Pos + 1)
+            {
+                int keyStart = c.Pos;
+                int keyLength = _yamlPendingKeyLength;
+                int nextPos = _yamlPendingKeyColonPos + 1;
+                _yamlPendingKeyAtPlusOne = 0;
+
+                TokenStartIndex = keyStart;
+                YamlSetRawStart(keyStart, c.Line, c.Column);
+                ValueSpan = _buffer.Slice(keyStart, keyLength);
+                _yamlValueWindowStart = keyStart;
+                _yamlStyle = YamlScalarStyle.Plain;
+                c.Column += nextPos - keyStart;
+                c.Pos = nextPos;
+                YamlCommit(c);
+                YamlSetTokenType(YamlTokenType.PropertyName);
+                return YamlStep.Token;
+            }
+
             if (!YamlScanToContent(ref c, out YamlScan s, stopAtComment: YamlAllowComments))
             {
                 return YamlStep.NeedMoreData;
@@ -94,8 +113,9 @@ namespace System.Text.Yaml
             if (YamlReaderHelper.IsSimpleKeyStart(b))
             {
                 ReadOnlySpan<byte> buffer = _buffer;
-                int end = c.Pos + 1;
-                int limit = Math.Min(buffer.Length, c.Pos + YamlImplicitKeyMaxCharacters);
+                int keyStart = c.Pos;
+                int end = keyStart + 1;
+                int limit = Math.Min(buffer.Length, keyStart + YamlImplicitKeyMaxCharacters);
                 while (end < limit && YamlReaderHelper.IsSimpleKeyByte(buffer[end]))
                 {
                     end++;
@@ -103,13 +123,17 @@ namespace System.Text.Yaml
 
                 if (end + 1 < buffer.Length && buffer[end] == (byte)':' && YamlIsWhiteSpaceOrBreak(buffer[end + 1]))
                 {
-                    int keyStart = c.Pos;
-                    c.Column += end - keyStart;
-                    c.Pos = end;
                     TokenStartIndex = keyStart;
-                    YamlStep step = YamlEmitPropertyName(ref c, keyStart, end - keyStart, YamlScalarStyle.Plain, escaped: false, needsProcessing: false, props, rawStart, rawLine, rawColumn, consumeColon: true, keyStartOverride: keyStart);
-                    _yamlIsAlias = false;
-                    return step;
+                    YamlSetRawStart(rawStart, rawLine, rawColumn);
+                    ValueSpan = buffer.Slice(keyStart, end - keyStart);
+                    _yamlValueWindowStart = keyStart;
+                    _yamlStyle = YamlScalarStyle.Plain;
+                    int nextPos = end + 1;
+                    c.Column += nextPos - keyStart;
+                    c.Pos = nextPos;
+                    YamlCommit(c);
+                    YamlSetTokenType(YamlTokenType.PropertyName);
+                    return YamlStep.Token;
                 }
             }
 
@@ -460,6 +484,11 @@ namespace System.Text.Yaml
         /// <summary>After 'key:': the value on the same line, a nested node on the following lines, or null.</summary>
         private YamlStep YamlReadBlockMappingValue(ref YamlCursor c, int indent, bool compactAllowed)
         {
+            if (!compactAllowed && !YamlAllowComments && TryReadBlockMappingValueFast(ref c, indent, out YamlStep fastStep))
+            {
+                return fastStep;
+            }
+
             int separationStart = c.Pos;
             YamlCursor separation = c;
             if (!YamlScanToContent(ref c, out YamlScan s, stopAtComment: YamlAllowComments && !compactAllowed))
@@ -526,6 +555,98 @@ namespace System.Text.Yaml
             }
 
             return YamlEmitNull(c, s.LineStart, default, c.Pos, c.Line, c.Column);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool TryReadBlockMappingValueFast(ref YamlCursor c, int indent, out YamlStep step)
+        {
+            ReadOnlySpan<byte> buffer = _buffer;
+            int pos = c.Pos;
+            if (pos >= buffer.Length)
+            {
+                step = default;
+                return false;
+            }
+
+            byte b = buffer[pos];
+            if (b == (byte)' ' && pos + 1 < buffer.Length)
+            {
+                byte nextByte = buffer[pos + 1];
+                if (YamlReaderHelper.IsSafeBlockPlainStart(nextByte))
+                {
+                    c.Pos = pos + 1;
+                    c.Column++;
+                    step = YamlParseBlockPlain(ref c, default, parentIndent: indent, allowBlockCollection: false, default, propsOnOwnLine: false, c.Pos, c.Line, c.Column);
+                    return true;
+                }
+
+                if (nextByte is (byte)'"' or (byte)'\'')
+                {
+                    c.Pos = pos + 1;
+                    c.Column++;
+                    step = YamlParseBlockQuoted(ref c, default, parentIndent: indent, allowBlockCollection: false, default, propsOnOwnLine: false, c.Pos, c.Line, c.Column);
+                    return true;
+                }
+
+                step = default;
+                return false;
+            }
+
+            if (b == (byte)'\n')
+            {
+                return TryReadBlockMappingValueAfterNewlineFast(ref c, indent, out step);
+            }
+
+            step = default;
+            return false;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool TryReadBlockMappingValueAfterNewlineFast(ref YamlCursor c, int indent, out YamlStep step)
+        {
+            ReadOnlySpan<byte> buffer = _buffer;
+            int qPos = c.Pos + 1;
+            int spaces = YamlReaderHelper.CountSpaces(buffer, qPos);
+            qPos += spaces;
+            if (qPos >= buffer.Length)
+            {
+                step = default;
+                return false;
+            }
+
+            byte next = buffer[qPos];
+            if (next is (byte)'\t' or (byte)'\r' or (byte)'\n' or (byte)'#'
+                || (spaces == 0 && next is (byte)'-' or (byte)'.'))
+            {
+                step = default;
+                return false;
+            }
+
+            c = new YamlCursor { Pos = qPos, Line = c.Line + 1, Column = spaces };
+            YamlScan fastScan = new() { LineStart = true, Indent = spaces, Moved = true };
+            if (spaces > indent)
+            {
+                step = YamlParseBlockNode(ref c, fastScan, parentIndent: indent, allowBlockCollection: true, allowIndentlessSequence: true);
+                return true;
+            }
+
+            if (spaces == indent && next == (byte)'-')
+            {
+                int follow = YamlFollowedBySpace(qPos + 1);
+                if (follow == -2)
+                {
+                    step = YamlStep.NeedMoreData;
+                    return true;
+                }
+                if (follow == 1)
+                {
+                    step = YamlParseBlockNode(ref c, fastScan, parentIndent: indent, allowBlockCollection: true, allowIndentlessSequence: true);
+                    return true;
+                }
+            }
+
+            step = YamlEmitNull(c, lineStart: true, default, c.Pos, c.Line, c.Column);
+            return true;
         }
 
         // ---------------------------------------------------------------------------------------------------------
@@ -854,6 +975,203 @@ namespace System.Text.Yaml
             }
 
             // A plain scalar, or the first key of an implicit block mapping.
+            return YamlParseBlockPlain(ref c, s, parentIndent, allowBlockCollection, props, propsOnOwnLine, rawStart, rawLine, rawColumn);
+        }
+
+        private YamlStep YamlParseBlockPlain(
+            ref YamlCursor c,
+            in YamlScan s,
+            int parentIndent,
+            bool allowBlockCollection,
+            in YamlProperties props,
+            bool propsOnOwnLine,
+            int rawStart,
+            long rawLine,
+            long rawColumn)
+        {
+            // The root node of a document is not inside a block collection: a JSON comment ends its plain scalar.
+            if (_bitStack.CurrentDepth == 0 && YamlJsonCommentsAtDocumentLevel)
+            {
+                return YamlParseBlockPlainSlow(ref c, s, parentIndent, allowBlockCollection, props, propsOnOwnLine, rawStart, rawLine, rawColumn);
+            }
+
+            ReadOnlySpan<byte> buffer = _buffer;
+            YamlCursor scalarStart = c;
+            int lineStartPos = c.Pos;
+            int cur = lineStartPos;
+
+            // Single-pass scan of the first line: decides both implicit mapping key (': ') and single-line plain scalar.
+            int trimmed;
+            while (true)
+            {
+                if (cur >= buffer.Length)
+                {
+                    if (!IsLastSpan)
+                    {
+                        return YamlStep.NeedMoreData;
+                    }
+                    trimmed = YamlTrimBlanksEnd(buffer, lineStartPos, cur);
+                    return YamlEmitSingleLineBlockPlain(ref c, scalarStart, trimmed, props, rawStart, rawLine, rawColumn);
+                }
+
+                int rel = YamlReaderHelper.IndexOfBlockPlainStop(buffer.Slice(cur));
+                if (rel < 0)
+                {
+                    cur = buffer.Length;
+                    continue;
+                }
+
+                cur += rel;
+                byte b = buffer[cur];
+                if (b == (byte)':')
+                {
+                    int next = YamlPeek(cur + 1);
+                    if (next == -2)
+                    {
+                        return YamlStep.NeedMoreData;
+                    }
+                    if (next == -1 || YamlIsWhiteSpaceOrBreak((byte)next))
+                    {
+                        return YamlEmitBlockPlainImplicitMapping(scalarStart, s, parentIndent, allowBlockCollection, props, propsOnOwnLine, rawStart, rawLine, rawColumn, cur);
+                    }
+                    cur++;
+                    continue;
+                }
+
+                if (b == (byte)'#')
+                {
+                    if (cur > lineStartPos && YamlIsBlank(buffer[cur - 1]))
+                    {
+                        trimmed = YamlTrimBlanksEnd(buffer, lineStartPos, cur);
+                        return YamlEmitSingleLineBlockPlain(ref c, scalarStart, trimmed, props, rawStart, rawLine, rawColumn);
+                    }
+                    cur++;
+                    continue;
+                }
+
+                Debug.Assert(YamlIsBreak(b));
+                trimmed = YamlTrimBlanksEnd(buffer, lineStartPos, cur);
+                break;
+            }
+
+            // Line break after line 1: check once whether the plain scalar continues on a following line.
+            YamlCursor q = new() { Pos = cur, Line = scalarStart.Line, Column = scalarStart.Column + (cur - lineStartPos) };
+            if (!YamlScanPlainInterLine(ref q, out bool atEnd, out int nextIndent, out bool tabInIndent))
+            {
+                return YamlStep.NeedMoreData;
+            }
+
+            if (atEnd)
+            {
+                YamlStep eofStep = YamlEmitSingleLineBlockPlain(ref c, scalarStart, trimmed, props, rawStart, rawLine, rawColumn);
+                YamlRecordBlockPlainScanHint(trimmed, q, new YamlScan { AtEnd = true, LineStart = true, Indent = nextIndent });
+                return eofStep;
+            }
+
+            byte first = buffer[q.Pos];
+            if (first == (byte)'#')
+            {
+                return YamlEmitSingleLineBlockPlain(ref c, scalarStart, trimmed, props, rawStart, rawLine, rawColumn);
+            }
+
+            int marker = q.Column == 0 ? YamlDocumentMarker(q, lineStart: true) : 0;
+            if (marker < 0)
+            {
+                return YamlStep.NeedMoreData;
+            }
+
+            if (marker > 0 || nextIndent <= parentIndent)
+            {
+                YamlStep step = YamlEmitSingleLineBlockPlain(ref c, scalarStart, trimmed, props, rawStart, rawLine, rawColumn);
+                YamlRecordBlockPlainScanHint(trimmed, q, new YamlScan { LineStart = true, Indent = nextIndent, TabInIndent = tabInIndent, Moved = true });
+                return step;
+            }
+
+            if (first == (byte)':')
+            {
+                int next = YamlPeek(q.Pos + 1);
+                if (next == -2)
+                {
+                    return YamlStep.NeedMoreData;
+                }
+                if (next == -1 || YamlIsWhiteSpaceOrBreak((byte)next))
+                {
+                    YamlThrow(YamlGrammarError.MappingValueNotAllowed, new YamlCursor { Pos = trimmed, Line = scalarStart.Line, Column = scalarStart.Column + (trimmed - lineStartPos) });
+                }
+            }
+
+            return YamlParseBlockPlainSlow(ref c, s, parentIndent, allowBlockCollection, props, propsOnOwnLine, rawStart, rawLine, rawColumn);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private YamlStep YamlEmitSingleLineBlockPlain(ref YamlCursor c, in YamlCursor scalarStart, int trimmed, in YamlProperties props, int rawStart, long rawLine, long rawColumn)
+        {
+            c = new YamlCursor { Pos = trimmed, Line = scalarStart.Line, Column = scalarStart.Column + (trimmed - scalarStart.Pos) };
+            return YamlEmitScalar(ref c, scalarStart.Pos, scalarStart.Pos, trimmed - scalarStart.Pos, YamlScalarStyle.Plain, escaped: false, needsProcessing: false, multiLine: false, props, rawStart, rawLine, rawColumn);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private void YamlRecordBlockPlainScanHint(int trimmed, in YamlCursor q, in YamlScan scan)
+        {
+            if (IsLastSpan && !YamlAllowComments && !_isMultiSegment && _bitStack.CurrentDepth > 0)
+            {
+                _yamlScanHintFromPosPlusOne = trimmed + 1;
+                _yamlScanHintCursor = q;
+                _yamlScanHintScan = scan;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private YamlStep YamlEmitBlockPlainImplicitMapping(
+            in YamlCursor scalarStart,
+            in YamlScan s,
+            int parentIndent,
+            bool allowBlockCollection,
+            in YamlProperties props,
+            bool propsOnOwnLine,
+            int rawStart,
+            long rawLine,
+            long rawColumn,
+            int colonPos)
+        {
+            int trimmed = YamlTrimBlanksEnd(_buffer, scalarStart.Pos, colonPos);
+            if (!allowBlockCollection)
+            {
+                YamlThrow(YamlGrammarError.MappingValueNotAllowed, new YamlCursor { Pos = trimmed, Line = scalarStart.Line, Column = scalarStart.Column + (trimmed - scalarStart.Pos) });
+            }
+
+            YamlStep mappingStep = YamlEmitImplicitMappingStart(
+                propsOnOwnLine ? scalarStart : new YamlCursor { Pos = rawStart, Line = rawLine, Column = rawColumn },
+                s.LineStart || propsOnOwnLine,
+                parentIndent,
+                propsOnOwnLine ? props : default,
+                rawStart,
+                rawLine,
+                rawColumn,
+                s.TabInIndent);
+
+            if (mappingStep == YamlStep.Token && !props.Any && IsLastSpan && !YamlAllowComments && !_isMultiSegment)
+            {
+                _yamlPendingKeyAtPlusOne = scalarStart.Pos + 1;
+                _yamlPendingKeyLength = trimmed - scalarStart.Pos;
+                _yamlPendingKeyColonPos = colonPos;
+            }
+
+            return mappingStep;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private YamlStep YamlParseBlockPlainSlow(
+            ref YamlCursor c,
+            in YamlScan s,
+            int parentIndent,
+            bool allowBlockCollection,
+            in YamlProperties props,
+            bool propsOnOwnLine,
+            int rawStart,
+            long rawLine,
+            long rawColumn)
+        {
             YamlCursor scalarStart = c;
             YamlCursor probe = c;
             if (!YamlScanPlain(ref probe, parentIndent, flow: false, singleLine: true, jsonComments: false, out _, out _, out _, out YamlPlainEnd firstLineEnd))
@@ -871,7 +1189,6 @@ namespace System.Text.Yaml
                 return YamlEmitImplicitMappingStart(propsOnOwnLine ? scalarStart : new YamlCursor { Pos = rawStart, Line = rawLine, Column = rawColumn }, s.LineStart || propsOnOwnLine, parentIndent, propsOnOwnLine ? props : default, rawStart, rawLine, rawColumn, s.TabInIndent);
             }
 
-            // The root node of a document is not inside a block collection: a JSON comment ends its plain scalar.
             bool jsonComments = _bitStack.CurrentDepth == 0 && YamlJsonCommentsAtDocumentLevel;
             if (!YamlScanPlain(ref c, parentIndent, flow: false, singleLine: false, jsonComments, out int start, out int length, out bool multiLine, out YamlPlainEnd end))
             {

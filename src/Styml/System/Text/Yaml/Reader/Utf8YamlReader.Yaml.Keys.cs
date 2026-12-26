@@ -72,6 +72,8 @@ namespace System.Text.Yaml
             copy._lineNumber = start.Line;
             copy._bytePositionInLine = start.Column;
             copy._yaml.Set(YamlParseFlags.ContentAtLineStart, false);
+            copy._yamlPendingKeyAtPlusOne = 0;
+            copy._yamlScanHintFromPosPlusOne = 0;
             copy.YamlResetTokenFields();
 
             YamlCursor c = start;

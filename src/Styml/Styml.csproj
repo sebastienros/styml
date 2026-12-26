@@ -214,6 +214,7 @@
     <Compile Include="System\Text\Yaml\Serialization\Metadata\YamlPolymorphismOptions.cs" />
     <Compile Include="System\Text\Yaml\Serialization\Metadata\YamlTypeInfoOfT.ReadHelper.cs" />
     <Compile Include="System\Text\Yaml\Serialization\Metadata\YamlTypeInfoOfT.WriteHelpers.cs" />
+    <Compile Include="System\Text\Yaml\Serialization\Metadata\YamlTypeInfoOfT.Yaml.cs" />
     <Compile Include="System\Text\Yaml\Serialization\Metadata\YamlTypeInfoResolver.cs" />
     <Compile Include="System\Text\Yaml\Serialization\Metadata\YamlTypeInfoKind.cs" />
     <Compile Include="System\Text\Yaml\Serialization\Metadata\YamlTypeInfoResolverChain.cs" />
@@ -223,6 +224,7 @@
     <Compile Include="System\Text\Yaml\Serialization\PolymorphicSerializationState.cs" />
     <Compile Include="System\Text\Yaml\ValueQueue.cs" />
     <Compile Include="System\Text\Yaml\Writer\Utf8YamlWriter.WriteValues.StringSegment.cs" />
+    <Compile Include="System\Text\Yaml\Writer\StreamBufferWriter.cs" />
     <Compile Include="System\Text\Yaml\Writer\Utf8YamlWriterCache.cs" />
     <Compile Include="System\Text\Yaml\Serialization\ReferenceEqualsWrapper.cs" />
     <Compile Include="System\Text\Yaml\Serialization\ConverterStrategy.cs" />

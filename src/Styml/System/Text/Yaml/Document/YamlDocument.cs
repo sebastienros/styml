@@ -986,6 +986,12 @@ namespace System.Text.Yaml
                 writer.HintSourceScalarStyle(row.ScalarStyle);
             }
 
+            if (!row.HasComplexChildren)
+            {
+                writer.WritePropertyName(_utf8Yaml.Span.Slice(row.Location, row.SizeOrLength));
+                return;
+            }
+
             ArraySegment<byte> rented = default;
 
             try
@@ -1011,6 +1017,12 @@ namespace System.Text.Yaml
                 // M5f: the source's style, single- or double-quoted, literal or folded, where
                 // the writer can hold the value in it; its default choice otherwise. The merge rewrite's own hint goes first.
                 writer.HintSourceScalarStyle(row.ScalarStyle);
+            }
+
+            if (!row.HasComplexChildren)
+            {
+                writer.WriteStringValue(_utf8Yaml.Span.Slice(row.Location, row.SizeOrLength));
+                return;
             }
 
             ArraySegment<byte> rented = default;

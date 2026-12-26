@@ -25,7 +25,7 @@ namespace System.Text.Yaml
             ReadOnlySpan<byte> utf8PropertyName = propertyName.EncodedUtf8Bytes;
             Debug.Assert(utf8PropertyName.Length <= YamlConstants.MaxUnescapedTokenSize);
 
-            WriteStringByOptions(utf8PropertyName, value);
+            WriteStringByOptions(utf8PropertyName, value, propertyName.BlockKeyScan);
 
             SetFlagToAddListSeparatorBeforeNextItem();
             _tokenType = YamlTokenType.String;
@@ -200,7 +200,7 @@ namespace System.Text.Yaml
             }
         }
 
-        private void WriteStringByOptions(ReadOnlySpan<byte> utf8PropertyName, Guid value)
+        private void WriteStringByOptions(ReadOnlySpan<byte> utf8PropertyName, Guid value, YamlWriterHelper.BlockScan blockKeyScan = YamlWriterHelper.BlockScan.Unknown)
         {
             ValidateWritingProperty();
             if (_style == WriterStyleJsonMinimized)
@@ -213,7 +213,7 @@ namespace System.Text.Yaml
             }
             else
             {
-                WriteStringBlock(utf8PropertyName, value);
+                WriteStringBlock(utf8PropertyName, value, blockKeyScan);
             }
         }
 

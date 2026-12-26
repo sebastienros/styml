@@ -200,6 +200,20 @@ between top-level values under the YAML grammar.
 | `Serialization/Converters/Value/{TimeSpan,TimeOnly,Version}Converter.cs`, `DateOnlyConverter.cs` | In block style, a double-quoted hint before the value or key; `DateOnly` written plain. | The typed forms and decision 2b. |
 | `Resources/Strings.resx`, `ThrowHelper.cs` | The block-style messages. | |
 
+### Product code: reader, writer, DOM, merge and stream optimizations
+
+Most of the reader, block writer, DOM parse, merge-key and stream-read optimizations live in Styml's own files (`Reader/YamlReaderHelper.YamlScanning.cs`, `Reader/Utf8YamlReader.Yaml*.cs`, `Writer/Utf8YamlWriter.Block.cs`, `Writer/StreamBufferWriter.cs`, `Document/YamlDocument.Yaml.cs`, `Document/YamlDocument.Merge.cs`, `Serialization/Metadata/YamlTypeInfoOfT.Yaml.cs`). These are the edits to imported files, all under `src/Styml/System/Text/Yaml/` (each file was already edited by earlier YAML work):
+
+| File | Change | Why |
+|---|---|---|
+| `Document/YamlDocument.cs` | `WritePropertyName` and `WriteString` skip the `try`/`finally` frame when `!row.HasComplexChildren`. | Avoids EH frame overhead on every non-complex property and string written by `YamlDocument.WriteTo`. |
+| `Writer/Utf8YamlWriter.cs` | `WriteStartArray(YamlEncodedText)` and `WriteStartObject(YamlEncodedText)` forward `propertyName.BlockKeyScan` to `WriteStartBlock`. | Reuses the pre-classified block key scan instead of re-scanning the UTF-8 key bytes. |
+| `Writer/Utf8YamlWriter.WriteProperties.{DateTime,DateTimeOffset,Decimal,Double,Float,Guid,UnsignedNumber}.cs` | `YamlEncodedText` property overloads forward `propertyName.BlockKeyScan` into `WriteStringBlock` / `WriteNumberBlock`. | Same: avoids redundant key scans in block style on the serializer's pre-encoded property names. |
+| `Serialization/Metadata/YamlTypeInfoOfT.WriteHelpers.cs` | Synchronous `Serialize(Stream)` non-fast-path branch writes through `StreamBufferWriter` with `supportContinuation: false` (unwrapping root `YamlMetadataServicesConverter<T>` to keep the `CanUseSerializeHandlerInStreaming` warmup/size heuristic intact). | Eliminates continuation state save/restore and flush-threshold polling on sync streams while preserving bounded `DefaultBufferSize` flushing and upstream's streaming fast-path heuristic. |
+| `Serialization/Metadata/YamlTypeInfoOfT.ReadHelper.cs` | Synchronous `Deserialize(Stream)` hooks `TryDeserializeSeekableStream` (defined in `Serialization/Metadata/YamlTypeInfoOfT.Yaml.cs`) when `utf8Yaml.CanSeek`. | Avoids chunked `StreamReadBufferState` continuation overhead on bounded seekable streams while keeping the imported file's edit minimal and leaving unseekable streams and large payloads on the streaming path. |
+| `Serialization/Converters/Object/ObjectWithParameterizedConstructorConverter.cs` | Fast-path property replay assigns `reader = tempReader` on exception before rethrowing. | Preserves the replayed property's line/column position in `YamlException` when `Deserialize(Stream)` takes the bounded span fast path (and on span/string reads). |
+| `Serialization/YamlSerializer.Read.Span.cs` | `ReadFromSpan` and `ReadFromSpanAsObject` call pooled `YamlDocument.RewriteMergeKeysToBuffer` (disposed in `finally`) instead of allocating a fresh `byte[]` copy. | Eliminates intermediate `byte[]` allocations when `ResolveMergeKeys` is enabled. |
+
 ### Tests
 
 | File | Change | Why |
