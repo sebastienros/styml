@@ -1,0 +1,4 @@
+{%- for nav_item in nav %}
+<a href="{{ nav_item.href }}"{% if nav_item.open or nav_item.href == "/styml/api/" and api_nav %} aria-current="true"{% endif %}>{{ nav_item.label }}</a>
+{%- endfor %}
+<a href="{{ meta.base }}playground/"{% if url contains "/playground/" %} aria-current="page"{% endif %}>Playground</a>

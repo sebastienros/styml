@@ -10,10 +10,13 @@ layout: base.html
 {%- assign source = clean_url | remove_first: "/" | remove_last: "/" | append: ".md" -%}
 {%- if meta.index_pages contains clean_url -%}{%- assign source = clean_url | remove_first: "/" | append: "index.md" -%}{%- endif -%}
 <div class="doc-shell">
-  <aside class="sidebar" id="sidebar" aria-label="{{ section.label | default: 'Documentation' }}">
-    <nav class="sidebar__nav">
-      {%- if api_nav %}
-      {%- comment %} The API pages, written by eng/docs/ApiDocs with their navigation in api.yml. {% endcomment %}
+  <aside class="sidebar{% unless section or api_nav %} sidebar--mobile{% endunless %}" id="sidebar" aria-label="{{ section.label | default: 'Navigation' }}">
+    <nav class="sidebar__sections" aria-label="Sections">
+      <p class="sidebar__section">Sections</p>
+      {% include "nav-links.html" %}
+    </nav>
+    {%- if api_nav %}
+    <nav class="sidebar__nav" aria-label="API reference">
       <p class="sidebar__section">API reference</p>
       {%- for group in api_nav %}
       {%- assign group_open = false -%}
@@ -27,7 +30,9 @@ layout: base.html
         </ul>
       </details>
       {%- endfor %}
-      {%- else %}
+    </nav>
+    {%- elsif section %}
+    <nav class="sidebar__nav" aria-label="{{ section.label }}">
       <p class="sidebar__section">{{ section.label | default: "Documentation" }}</p>
       {%- for group in section.items %}
       {%- if group.items %}
@@ -43,8 +48,8 @@ layout: base.html
       <a class="sidebar__single" href="{{ group.link }}"{% if group.active %} aria-current="page"{% endif %}>{{ group.label }}</a>
       {%- endif %}
       {%- endfor %}
-      {%- endif %}
     </nav>
+    {%- endif %}
   </aside>
   <main class="doc" id="main">
     <article class="doc__article" data-pagefind-body>
