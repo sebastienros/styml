@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1051" height="452" viewBox="0 0 1051 452" role="img" aria-labelledby="title desc">
   <title id="title">DOM parse, Kubernetes manifests, k8s-m, 76 KB</title>
-  <desc id="desc">DOM parse of Kubernetes manifests, k8s-m, 76 KB: Styml takes 259.4 µs and allocates 72 B; Styml YamlNode 1.58 times Styml's time (409.4 µs) and 815.9 KB; SharpYaml 4.81 times Styml's time (1,248.0 µs) and 1.83 MB; YamlDotNet 6.79 times Styml's time (1,760.4 µs) and 2.75 MB; JsonDocument (JSON) 0.61 times Styml's time (158.3 µs) and 72 B; JsonNode (JSON) 1.33 times Styml's time (344.5 µs) and 809.5 KB. Smaller is better.</desc>
+  <desc id="desc">DOM parse of Kubernetes manifests, k8s-m, 76 KB: Styml takes 143.7 µs and allocates 72 B; Styml YamlNode 2.26 times Styml's time (324.4 µs) and 824.9 KB; Meziantou YamlDocument 0.81 times Styml's time (116.6 µs) and 344 B; Meziantou YamlNode 3.29 times Styml's time (472.9 µs) and 1.21 MB; SharpYaml 8.31 times Styml's time (1,193.1 µs) and 1.83 MB; YamlDotNet 10.34 times Styml's time (1,485.6 µs) and 2.78 MB; JsonDocument (JSON) 1.09 times Styml's time (156.2 µs) and 72 B; JsonNode (JSON) 2.29 times Styml's time (328.3 µs) and 809.5 KB. Smaller is better.</desc>
   <defs>
     <style>
       text { font-family: Arial, Helvetica, sans-serif; fill: #3f3f46; }
@@ -18,18 +18,22 @@
   <rect width="1051" height="452" fill="#fff"/>
 
   <g font-size="12">
-    <circle cx="126" cy="23" r="5" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
-    <text x="137" y="27" font-weight="700">Styml YamlDocument</text>
-    <circle cx="296" cy="23" r="5" fill="#A5B4FC" stroke="#312e81" stroke-width="2"/>
-    <text x="307" y="27" font-weight="700">Styml YamlNode</text>
-    <circle cx="439" cy="23" r="5" fill="#009E73" opacity=".8"/>
-    <text x="450" y="27">SharpYaml</text>
-    <circle cx="544" cy="23" r="5" fill="#D55E00" opacity=".8"/>
-    <text x="555" y="27">YamlDotNet</text>
-    <circle cx="655" cy="23" r="5" fill="#9CA3AF" opacity=".8"/>
-    <text x="666" y="27">JsonDocument (JSON)</text>
-    <circle cx="825" cy="23" r="5" fill="#D1D5DB" opacity=".8"/>
-    <text x="836" y="27">JsonNode (JSON)</text>
+    <circle cx="25" cy="23" r="5" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
+    <text x="36" y="27" font-weight="700">Styml YamlDocument</text>
+    <circle cx="173" cy="23" r="5" fill="#A5B4FC" stroke="#312e81" stroke-width="2"/>
+    <text x="184" y="27" font-weight="700">Styml YamlNode</text>
+    <circle cx="295" cy="23" r="5" fill="#56B4E9" opacity=".8"/>
+    <text x="306" y="27">Meziantou YamlDocument</text>
+    <circle cx="463" cy="23" r="5" fill="#BAE6FD" opacity=".8"/>
+    <text x="474" y="27">Meziantou YamlNode</text>
+    <circle cx="605" cy="23" r="5" fill="#009E73" opacity=".8"/>
+    <text x="616" y="27">SharpYaml</text>
+    <circle cx="688" cy="23" r="5" fill="#D55E00" opacity=".8"/>
+    <text x="699" y="27">YamlDotNet</text>
+    <circle cx="777" cy="23" r="5" fill="#9CA3AF" opacity=".8"/>
+    <text x="788" y="27">JsonDocument (JSON)</text>
+    <circle cx="926" cy="23" r="5" fill="#D1D5DB" opacity=".8"/>
+    <text x="937" y="27">JsonNode (JSON)</text>
   </g>
   <text class="heading" x="525.5" y="59" text-anchor="middle">DOM parse · Kubernetes manifests, k8s-m, 76 KB · smaller is better ↓</text>
 
@@ -42,18 +46,22 @@
     <line class="grid" x1="62" y1="84" x2="500" y2="84"/><text class="tick" x="52" y="88" text-anchor="end">2,000</text>
     <line class="axis" x1="62" y1="84" x2="62" y2="342"/><line class="axis" x1="62" y1="342" x2="500" y2="342"/>
 
-    <rect x="88" y="308.5" width="46.7" height="33.5" rx="1" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
-    <text class="styml-value" x="111.3" y="302">259.4</text>
-    <rect x="156.1" y="289.2" width="46.7" height="52.8" rx="1" fill="#A5B4FC" stroke="#312e81" stroke-width="2"/>
-    <text class="styml-value" x="179.4" y="282">409.4</text>
-    <rect class="competitor" x="224.2" y="181" width="46.7" height="161" rx="1" fill="#009E73"/>
-    <text class="value" x="247.5" y="174">1,248.0</text>
-    <rect class="competitor" x="292.3" y="114.9" width="46.7" height="227.1" rx="1" fill="#D55E00"/>
-    <text class="value" x="315.7" y="108">1,760.4</text>
-    <rect class="competitor" x="360.4" y="321.6" width="46.7" height="20.4" rx="1" fill="#9CA3AF"/>
-    <text class="value" x="383.8" y="315">158.3</text>
-    <rect class="competitor" x="428.5" y="297.6" width="46.7" height="44.4" rx="1" fill="#D1D5DB"/>
-    <text class="value" x="451.9" y="291">344.5</text>
+    <rect x="88" y="323.5" width="34.6" height="18.5" rx="1" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
+    <text class="styml-value" x="105.3" y="316">143.7</text>
+    <rect x="138.4" y="300.2" width="34.6" height="41.8" rx="1" fill="#A5B4FC" stroke="#312e81" stroke-width="2"/>
+    <text class="styml-value" x="155.7" y="293">324.4</text>
+    <rect class="competitor" x="188.8" y="327" width="34.6" height="15" rx="1" fill="#56B4E9"/>
+    <text class="value" x="206.1" y="320">116.6</text>
+    <rect class="competitor" x="239.2" y="281" width="34.6" height="61" rx="1" fill="#BAE6FD"/>
+    <text class="value" x="256.5" y="274">472.9</text>
+    <rect class="competitor" x="289.6" y="188.1" width="34.6" height="153.9" rx="1" fill="#009E73"/>
+    <text class="value" x="306.9" y="181">1,193.1</text>
+    <rect class="competitor" x="340" y="150.4" width="34.6" height="191.6" rx="1" fill="#D55E00"/>
+    <text class="value" x="357.3" y="143">1,485.6</text>
+    <rect class="competitor" x="390.4" y="321.9" width="34.6" height="20.1" rx="1" fill="#9CA3AF"/>
+    <text class="value" x="407.7" y="315">156.2</text>
+    <rect class="competitor" x="440.8" y="299.6" width="34.6" height="42.4" rx="1" fill="#D1D5DB"/>
+    <text class="value" x="458.1" y="293">328.3</text>
     <text class="axis-title" x="281" y="381" text-anchor="middle">Duration (microseconds)</text>
   </g>
 
@@ -66,21 +74,25 @@
     <line class="grid" x1="588" y1="84" x2="1026" y2="84"/><text class="tick" x="578" y="88" text-anchor="end">5,000</text>
     <line class="axis" x1="588" y1="84" x2="588" y2="342"/><line class="axis" x1="588" y1="342" x2="1026" y2="342"/>
 
-    <rect x="614" y="342" width="46.7" height="1.5" rx="1" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
-    <text class="styml-value" x="637.4" y="335">72 B</text>
-    <rect x="682.1" y="299.9" width="46.7" height="42.1" rx="1" fill="#A5B4FC" stroke="#312e81" stroke-width="2"/>
-    <text class="styml-value" x="705.5" y="293">815.9 KB</text>
-    <rect class="competitor" x="750.2" y="245.1" width="46.7" height="96.9" rx="1" fill="#009E73"/>
-    <text class="value" x="773.6" y="238">1.83 MB</text>
-    <rect class="competitor" x="818.3" y="196.8" width="46.7" height="145.2" rx="1" fill="#D55E00"/>
-    <text class="value" x="841.6" y="190">2.75 MB</text>
-    <rect class="competitor" x="886.4" y="342" width="46.7" height="1" rx="1" fill="#9CA3AF"/>
-    <text class="value" x="909.8" y="335">72 B</text>
-    <rect class="competitor" x="954.5" y="300.2" width="46.7" height="41.8" rx="1" fill="#D1D5DB"/>
-    <text class="value" x="977.9" y="293">809.5 KB</text>
+    <rect x="614" y="342" width="34.6" height="1.5" rx="1" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
+    <text class="styml-value" x="631.3" y="335">72 B</text>
+    <rect x="664.4" y="299.4" width="34.6" height="42.6" rx="1" fill="#A5B4FC" stroke="#312e81" stroke-width="2"/>
+    <text class="styml-value" x="681.7" y="292">824.9 KB</text>
+    <rect class="competitor" x="714.8" y="342" width="34.6" height="1" rx="1" fill="#56B4E9"/>
+    <text class="value" x="732.1" y="335">344 B</text>
+    <rect class="competitor" x="765.2" y="278.1" width="34.6" height="63.9" rx="1" fill="#BAE6FD"/>
+    <text class="value" x="782.5" y="271">1.21 MB</text>
+    <rect class="competitor" x="815.6" y="245.1" width="34.6" height="96.9" rx="1" fill="#009E73"/>
+    <text class="value" x="832.9" y="238">1.83 MB</text>
+    <rect class="competitor" x="866" y="195" width="34.6" height="147" rx="1" fill="#D55E00"/>
+    <text class="value" x="883.3" y="188">2.78 MB</text>
+    <rect class="competitor" x="916.4" y="342" width="34.6" height="1" rx="1" fill="#9CA3AF"/>
+    <text class="value" x="933.7" y="335">72 B</text>
+    <rect class="competitor" x="966.8" y="300.2" width="34.6" height="41.8" rx="1" fill="#D1D5DB"/>
+    <text class="value" x="984.1" y="293">809.5 KB</text>
     <text class="axis-title" x="807" y="381" text-anchor="middle">Memory allocation (kilobytes)</text>
   </g>
 
   <text class="caption" x="525.5" y="412" text-anchor="middle">VYaml has no DOM. YamlDocument and JsonDocument rent their storage from the array pool and return it on dispose;</text>
-  <text class="caption" x="525.5" y="428" text-anchor="middle">YamlNode and JsonNode are the mutable models. YamlDotNet and SharpYaml build their YamlStream.</text>
+  <text class="caption" x="525.5" y="428" text-anchor="middle">YamlNode and JsonNode are the mutable models. YamlDotNet, SharpYaml and Meziantou's mutable DOM build a YamlStream.</text>
 </svg>

@@ -174,9 +174,9 @@ def panel(x0, entries, log, title, value_label, tick_label):
 
 
 def legend(items):
-    """Draws the legend of items, a list of (name, colour, emphasised), centred."""
+    """Draws the legend of items, a list of (name, colour, emphasised), centred; a long one closes its gaps to fit."""
     widths = [len(n) * 6.6 + (6 if emphasised else 0) for n, _, emphasised in items]
-    gap = 34
+    gap = min(34, (WIDTH - 40 - sum(widths) - 11 * len(items)) / (len(items) - 1))
     x = (WIDTH - sum(widths) - 11 * len(items) - gap * (len(items) - 1)) / 2
     lines = []
     for (name, color, emphasised), w in zip(items, widths):

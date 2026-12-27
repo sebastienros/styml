@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1051" height="452" viewBox="0 0 1051 452" role="img" aria-labelledby="title desc">
   <title id="title">Deserialize, source-generated, Kubernetes manifests, k8s-m, 76 KB</title>
-  <desc id="desc">Deserialize, source-generated of Kubernetes manifests, k8s-m, 76 KB: Styml takes 290.0 µs and allocates 188.8 KB; VYaml 1.28 times Styml's time (370.1 µs) and 185.5 KB; SharpYaml 3.55 times Styml's time (1,030.6 µs) and 1.60 MB; YamlDotNet 7.21 times Styml's time (2,090.7 µs) and 3.39 MB; System.Text.Json (JSON) 0.61 times Styml's time (177.7 µs) and 188.6 KB. Smaller is better.</desc>
+  <desc id="desc">Deserialize, source-generated of Kubernetes manifests, k8s-m, 76 KB: Styml takes 202.7 µs and allocates 188.8 KB; Meziantou 1.22 times Styml's time (247.2 µs) and 197.6 KB; VYaml 1.84 times Styml's time (373.1 µs) and 185.5 KB; SharpYaml 5.03 times Styml's time (1,020.0 µs) and 1.60 MB; YamlDotNet 8.69 times Styml's time (1,761.5 µs) and 3.08 MB; System.Text.Json (JSON) 0.86 times Styml's time (175.3 µs) and 188.6 KB. Smaller is better.</desc>
   <defs>
     <style>
       text { font-family: Arial, Helvetica, sans-serif; fill: #3f3f46; }
@@ -18,38 +18,42 @@
   <rect width="1051" height="452" fill="#fff"/>
 
   <g font-size="12">
-    <circle cx="260" cy="23" r="5" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
-    <text x="271" y="27" font-weight="700">Styml</text>
-    <circle cx="344" cy="23" r="5" fill="#E69F00" opacity=".8"/>
-    <text x="355" y="27">VYaml</text>
-    <circle cx="422" cy="23" r="5" fill="#009E73" opacity=".8"/>
-    <text x="433" y="27">SharpYaml</text>
-    <circle cx="527" cy="23" r="5" fill="#D55E00" opacity=".8"/>
-    <text x="538" y="27">YamlDotNet</text>
-    <circle cx="638" cy="23" r="5" fill="#9CA3AF" opacity=".8"/>
-    <text x="649" y="27">System.Text.Json (JSON)</text>
+    <circle cx="208" cy="23" r="5" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
+    <text x="219" y="27" font-weight="700">Styml</text>
+    <circle cx="292" cy="23" r="5" fill="#56B4E9" opacity=".8"/>
+    <text x="303" y="27">Meziantou</text>
+    <circle cx="397" cy="23" r="5" fill="#E69F00" opacity=".8"/>
+    <text x="408" y="27">VYaml</text>
+    <circle cx="475" cy="23" r="5" fill="#009E73" opacity=".8"/>
+    <text x="486" y="27">SharpYaml</text>
+    <circle cx="579" cy="23" r="5" fill="#D55E00" opacity=".8"/>
+    <text x="590" y="27">YamlDotNet</text>
+    <circle cx="690" cy="23" r="5" fill="#9CA3AF" opacity=".8"/>
+    <text x="701" y="27">System.Text.Json (JSON)</text>
   </g>
   <text class="heading" x="525.5" y="59" text-anchor="middle">Deserialize, source-generated · Kubernetes manifests, k8s-m, 76 KB · smaller is better ↓</text>
 
   <g>
     <line class="grid" x1="62" y1="342" x2="500" y2="342"/><text class="tick" x="52" y="346" text-anchor="end">0</text>
-    <line class="grid" x1="62" y1="290.4" x2="500" y2="290.4"/><text class="tick" x="52" y="294.4" text-anchor="end">500</text>
-    <line class="grid" x1="62" y1="238.8" x2="500" y2="238.8"/><text class="tick" x="52" y="242.8" text-anchor="end">1,000</text>
-    <line class="grid" x1="62" y1="187.2" x2="500" y2="187.2"/><text class="tick" x="52" y="191.2" text-anchor="end">1,500</text>
-    <line class="grid" x1="62" y1="135.6" x2="500" y2="135.6"/><text class="tick" x="52" y="139.6" text-anchor="end">2,000</text>
-    <line class="grid" x1="62" y1="84" x2="500" y2="84"/><text class="tick" x="52" y="88" text-anchor="end">2,500</text>
+    <line class="grid" x1="62" y1="290.4" x2="500" y2="290.4"/><text class="tick" x="52" y="294.4" text-anchor="end">400</text>
+    <line class="grid" x1="62" y1="238.8" x2="500" y2="238.8"/><text class="tick" x="52" y="242.8" text-anchor="end">800</text>
+    <line class="grid" x1="62" y1="187.2" x2="500" y2="187.2"/><text class="tick" x="52" y="191.2" text-anchor="end">1,200</text>
+    <line class="grid" x1="62" y1="135.6" x2="500" y2="135.6"/><text class="tick" x="52" y="139.6" text-anchor="end">1,600</text>
+    <line class="grid" x1="62" y1="84" x2="500" y2="84"/><text class="tick" x="52" y="88" text-anchor="end">2,000</text>
     <line class="axis" x1="62" y1="84" x2="62" y2="342"/><line class="axis" x1="62" y1="342" x2="500" y2="342"/>
 
-    <rect x="88" y="312.1" width="56.6" height="29.9" rx="1" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
-    <text class="styml-value" x="116.3" y="305">290.0</text>
-    <rect class="competitor" x="170.6" y="303.8" width="56.6" height="38.2" rx="1" fill="#E69F00"/>
-    <text class="value" x="198.9" y="297">370.1</text>
-    <rect class="competitor" x="253.2" y="235.6" width="56.6" height="106.4" rx="1" fill="#009E73"/>
-    <text class="value" x="281.5" y="229">1,030.6</text>
-    <rect class="competitor" x="335.8" y="126.2" width="56.6" height="215.8" rx="1" fill="#D55E00"/>
-    <text class="value" x="364.1" y="119">2,090.7</text>
-    <rect class="competitor" x="418.4" y="323.7" width="56.6" height="18.3" rx="1" fill="#9CA3AF"/>
-    <text class="value" x="446.7" y="317">177.7</text>
+    <rect x="88" y="315.8" width="46.7" height="26.2" rx="1" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
+    <text class="styml-value" x="111.3" y="309">202.7</text>
+    <rect class="competitor" x="156.1" y="310.1" width="46.7" height="31.9" rx="1" fill="#56B4E9"/>
+    <text class="value" x="179.4" y="303">247.2</text>
+    <rect class="competitor" x="224.2" y="293.9" width="46.7" height="48.1" rx="1" fill="#E69F00"/>
+    <text class="value" x="247.5" y="287">373.1</text>
+    <rect class="competitor" x="292.3" y="210.4" width="46.7" height="131.6" rx="1" fill="#009E73"/>
+    <text class="value" x="315.7" y="203">1,020.0</text>
+    <rect class="competitor" x="360.4" y="114.8" width="46.7" height="227.2" rx="1" fill="#D55E00"/>
+    <text class="value" x="383.8" y="108">1,761.5</text>
+    <rect class="competitor" x="428.5" y="319.4" width="46.7" height="22.6" rx="1" fill="#9CA3AF"/>
+    <text class="value" x="451.9" y="312">175.3</text>
     <text class="axis-title" x="281" y="381" text-anchor="middle">Duration (microseconds)</text>
   </g>
 
@@ -62,16 +66,18 @@
     <line class="grid" x1="588" y1="84" x2="1026" y2="84"/><text class="tick" x="578" y="88" text-anchor="end">5,000</text>
     <line class="axis" x1="588" y1="84" x2="588" y2="342"/><line class="axis" x1="588" y1="342" x2="1026" y2="342"/>
 
-    <rect x="614" y="332.3" width="56.6" height="9.7" rx="1" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
-    <text class="styml-value" x="642.3" y="325">188.8 KB</text>
-    <rect class="competitor" x="696.6" y="332.4" width="56.6" height="9.6" rx="1" fill="#E69F00"/>
-    <text class="value" x="724.9" y="325">185.5 KB</text>
-    <rect class="competitor" x="779.2" y="257.5" width="56.6" height="84.5" rx="1" fill="#009E73"/>
-    <text class="value" x="807.5" y="251">1.60 MB</text>
-    <rect class="competitor" x="861.8" y="162.8" width="56.6" height="179.2" rx="1" fill="#D55E00"/>
-    <text class="value" x="890.1" y="156">3.39 MB</text>
-    <rect class="competitor" x="944.4" y="332.3" width="56.6" height="9.7" rx="1" fill="#9CA3AF"/>
-    <text class="value" x="972.7" y="325">188.6 KB</text>
+    <rect x="614" y="332.3" width="46.7" height="9.7" rx="1" fill="#4F46E5" stroke="#312e81" stroke-width="2"/>
+    <text class="styml-value" x="637.4" y="325">188.8 KB</text>
+    <rect class="competitor" x="682.1" y="331.8" width="46.7" height="10.2" rx="1" fill="#56B4E9"/>
+    <text class="value" x="705.5" y="325">197.6 KB</text>
+    <rect class="competitor" x="750.2" y="332.4" width="46.7" height="9.6" rx="1" fill="#E69F00"/>
+    <text class="value" x="773.6" y="325">185.5 KB</text>
+    <rect class="competitor" x="818.3" y="257.5" width="46.7" height="84.5" rx="1" fill="#009E73"/>
+    <text class="value" x="841.6" y="251">1.60 MB</text>
+    <rect class="competitor" x="886.4" y="179.3" width="46.7" height="162.7" rx="1" fill="#D55E00"/>
+    <text class="value" x="909.8" y="172">3.08 MB</text>
+    <rect class="competitor" x="954.5" y="332.3" width="46.7" height="9.7" rx="1" fill="#9CA3AF"/>
+    <text class="value" x="977.9" y="325">188.6 KB</text>
     <text class="axis-title" x="807" y="381" text-anchor="middle">Memory allocation (kilobytes)</text>
   </g>
 
