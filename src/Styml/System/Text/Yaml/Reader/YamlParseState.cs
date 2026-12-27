@@ -220,7 +220,18 @@ namespace System.Text.Yaml
             LevelsSpill = spill;
         }
 
-        private readonly byte GetInlineByte(int index)
+        /// <summary>
+        /// Adds a block level below <paramref name="depth"/> open collections, all of them inline, indented
+        /// <paramref name="delta"/> more than the innermost block level: what <see cref="Push"/> does when nothing spills.
+        /// </summary>
+        internal void PushInlineBlock(int depth, byte delta)
+        {
+            Debug.Assert(LevelsSpill is null && depth < InlineLevels && delta <= MaxInlineDelta);
+            SetInlineByte(depth, delta);
+            BlockIndentPlusOne += delta;
+        }
+
+        internal readonly byte GetInlineByte(int index)
         {
             ulong word = index < 8 ? Levels0 : Levels1;
             return (byte)(word >> ((index & 7) * 8));

@@ -6,6 +6,9 @@ using System.Buffers.Binary;
 using System.Numerics;
 #endif
 using System.Runtime.CompilerServices;
+#if NET
+using System.Runtime.Intrinsics;
+#endif
 
 namespace System.Text.Yaml
 {
@@ -50,6 +53,28 @@ namespace System.Text.Yaml
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int IndexOfBlockPlainStop(ReadOnlySpan<byte> span) => span.IndexOfAny(s_blockPlainStop);
 
+        /// <summary>
+        /// <see cref="IndexOfBlockPlainStop"/> for a scalar that is probably short: most keys and values of a block document
+        /// end within the 16 bytes this looks at without a call.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static int IndexOfNearBlockPlainStop(ReadOnlySpan<byte> span)
+        {
+            if (Vector128.IsHardwareAccelerated && span.Length >= Vector128<byte>.Count)
+            {
+                Vector128<byte> bytes = Vector128.Create(span.Slice(0, Vector128<byte>.Count));
+                Vector128<byte> stops = Vector128.Equals(bytes, Vector128.Create((byte)':')) | Vector128.Equals(bytes, Vector128.Create((byte)'#'))
+                    | Vector128.Equals(bytes, Vector128.Create((byte)'\n')) | Vector128.Equals(bytes, Vector128.Create((byte)'\r'));
+                uint mask = stops.ExtractMostSignificantBits();
+                if (mask != 0)
+                {
+                    return BitOperations.TrailingZeroCount(mask);
+                }
+            }
+
+            return IndexOfBlockPlainStop(span);
+        }
+
         /// <summary>Index of the next ':', '#', LF, CR or flow indicator in a flow plain scalar, or -1.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int IndexOfFlowPlainStop(ReadOnlySpan<byte> span) => span.IndexOfAny(s_flowPlainStop);
@@ -92,6 +117,8 @@ namespace System.Text.Yaml
         internal static int IndexOfDoubleQuotedProbeByte(ReadOnlySpan<byte> span) => span.IndexOfAny("\"\\\n\r"u8);
 
         internal static int IndexOfBlockPlainStop(ReadOnlySpan<byte> span) => span.IndexOfAny(":#\n\r"u8);
+
+        internal static int IndexOfNearBlockPlainStop(ReadOnlySpan<byte> span) => IndexOfBlockPlainStop(span);
 
         internal static int IndexOfFlowPlainStop(ReadOnlySpan<byte> span) => span.IndexOfAny(":#\n\r,[]{}"u8);
 

@@ -350,6 +350,47 @@ namespace System.Text.Yaml
 
         private bool ReadYaml()
         {
+            // The levels of the open collections say which part of the grammar reads the next token. A block collection's
+            // common tokens and a flow collection's take a direct way; everything else, and any token those leave, is
+            // read by ReadYamlToken.
+            int depth = _bitStack.CurrentDepth;
+            if ((uint)(depth - 1) < YamlParseState.InlineLevels && _yaml.LevelsSpill is null && !_isMultiSegment && !YamlAllowComments)
+            {
+                byte level = _yaml.GetInlineByte(depth - 1);
+                if (level < YamlParseState.FlowPairCode)
+                {
+                    if (YamlTryReadBlockToken(depth, level))
+                    {
+                        return true;
+                    }
+                }
+                else if (IsLastSpan)
+                {
+                    return YamlReadFlowToken(isPair: level == YamlParseState.FlowPairCode);
+                }
+            }
+
+            return ReadYamlToken();
+        }
+
+        private bool YamlReadFlowToken(bool isPair)
+        {
+            YamlResetTokenFields();
+            YamlCursor c = new() { Pos = _consumed, Line = _lineNumber, Column = _bytePositionInLine };
+            YamlStep step = YamlReadFlow(ref c, isPair);
+            Debug.Assert(step == YamlStep.Token);
+            if ((_yamlAnchorLength != 0 || _yamlIsComplexKey) && _readerOptions.RecordAnchors)
+            {
+                YamlRecordAnchorsSlow();
+            }
+
+            return true;
+        }
+
+        // Not inlined: Read is inlined into its callers, where this would use up the budget for the calls above.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool ReadYamlToken()
+        {
             if (_isMultiSegment)
             {
                 // M3c: a multi-segment sequence is read through windows (Utf8YamlReader.Yaml.Segments.cs).

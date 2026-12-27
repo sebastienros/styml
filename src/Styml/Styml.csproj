@@ -143,6 +143,7 @@
     <Compile Include="System\Text\Yaml\Reader\Utf8YamlReader.Yaml.cs" />
     <Compile Include="System\Text\Yaml\Reader\Utf8YamlReader.Yaml.Documents.cs" />
     <Compile Include="System\Text\Yaml\Reader\Utf8YamlReader.Yaml.Block.cs" />
+    <Compile Include="System\Text\Yaml\Reader\Utf8YamlReader.Yaml.BlockTokens.cs" />
     <Compile Include="System\Text\Yaml\Reader\Utf8YamlReader.Yaml.Flow.cs" />
     <Compile Include="System\Text\Yaml\Reader\Utf8YamlReader.Yaml.Keys.cs" />
     <Compile Include="System\Text\Yaml\Reader\Utf8YamlReader.Yaml.KeyProbe.cs" />
